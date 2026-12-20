@@ -27,7 +27,8 @@ Free, self-hostable comment-to-DM automation for Instagram (a lightweight ManyCh
 | `content/variants/` | Default DM, public reply and nudge variant pools |
 | `scripts/` | `rules.py` (add/list keyword rules), `contacts.py` (list/segment/tag/export/delete contacts), `meta_check.py` (token + webhook subscription), `send_test_event.py` (signed fake webhook) |
 | `tests/` | Unit tests (signature, matcher, shuffle bag, flow runner, follow gate) |
-| `docs/` | Architecture, Meta app setup, milestones |
+| `docs/` | Architecture, Meta setup, milestones, control panel, Render deploy |
+| `render.yaml` | Render Blueprint (Singapore, free plan, health check, env var list) |
 
 ## Quick start
 ```bash

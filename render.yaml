@@ -1,0 +1,37 @@
+# render.yaml — Render Blueprint. New → Blueprint → pick this repo; Render reads this file.
+# Secrets are "sync: false": Render asks you for each value once, they never live in the repo.
+services:
+  - type: web
+    name: insta-dm-automation
+    runtime: python
+    plan: free            # sleeps after 15 min idle; see docs/deploy-render.md
+    region: singapore     # same region as your Supabase project
+    buildCommand: pip install .
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: META_LOGIN_TYPE
+        value: unified
+      - key: GRAPH_API_VERSION
+        value: v27.0
+      - key: RUN_WORKER_LOOP
+        value: "true"
+      - key: META_APP_SECRET
+        sync: false
+      - key: VERIFY_TOKEN
+        sync: false
+      - key: IG_ACCESS_TOKEN
+        sync: false
+      - key: IG_ACCOUNT_ID
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DRAIN_SECRET
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: TEST_MEDIA_ID
+        sync: false
