@@ -1,0 +1,76 @@
+{
+  "_note": "Button labels with {resource} must stay <=20 chars after rendering; render.ts falls back to a generic label if not.",
+  "dm": [
+    {
+      "body": "Hey {first_name}! 👋 Thanks for commenting. Tap below and I'll send {resource} right over.",
+      "button": "Send it to me"
+    },
+    {
+      "body": "Hi {first_name}, your {resource} is ready. Tap the button and it's yours.",
+      "button": "Get {resource}"
+    },
+    {
+      "body": "Great timing, {first_name}! I've got {resource} for you. One tap and it lands here.",
+      "button": "Yes, send it"
+    },
+    {
+      "body": "Hey {first_name} 🙌 You asked, so here it is. Tap below to unlock {resource}.",
+      "button": "Unlock it"
+    },
+    {
+      "body": "Thanks for the comment, {first_name}! Want {resource} straight in your DMs? Tap below.",
+      "button": "Yes please"
+    },
+    {
+      "body": "Hi {first_name}! Quick step: tap the button and I'll drop {resource} in this chat.",
+      "button": "Drop it here"
+    },
+    {
+      "body": "{first_name}, you're in! 🎉 Tap below to grab {resource}.",
+      "button": "Grab it"
+    },
+    {
+      "body": "Hello {first_name}! I saw your comment and packed {resource} for you. Ready when you are.",
+      "button": "I'm ready"
+    },
+    {
+      "body": "Hey {first_name}, appreciate the love! Hit the button and {resource} is on its way.",
+      "button": "Send {resource}"
+    },
+    {
+      "body": "Hi {first_name} ✨ Here's how to get {resource}: just tap below.",
+      "button": "Show me"
+    }
+  ],
+  "nudge": [
+    {
+      "body": "Almost there, {first_name}! Follow me first, then tap below and I'll send {resource}.",
+      "button": "I've followed"
+    },
+    {
+      "body": "One quick thing: {resource} is for followers. Follow, then tap the button.",
+      "button": "Done, check now"
+    },
+    {
+      "body": "I can't see a follow yet, {first_name}. Follow the page and tap below to unlock {resource}.",
+      "button": "I've followed"
+    }
+  ],
+  "public": [
+    {
+      "body": "Sent you a DM 📩"
+    },
+    {
+      "body": "Check your DMs, {first_name}!"
+    },
+    {
+      "body": "Just messaged you 🙌"
+    },
+    {
+      "body": "On its way to your inbox ✨"
+    },
+    {
+      "body": "Done! Look in your DMs 👀"
+    }
+  ]
+}
