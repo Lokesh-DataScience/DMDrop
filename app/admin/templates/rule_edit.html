@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block h1 %}Edit rule{% endblock %}
+{% block head_action %}<a href="/admin/rules" class="small">Back</a>{% endblock %}
+{% block content %}
+<form method="post" action="/admin/rules/{{ rule.id }}" class="card">{% with r = rule %}{% include "_rule_fields.html" %}{% endwith %}
+<button class="full" type="submit">Save</button></form>
+<details class="card"><summary>Delete rule…</summary>
+<p class="mut">Only rules with no leads can be deleted. Otherwise, turn the rule off.</p>
+<form method="post" action="/admin/rules/{{ rule.id }}/delete"><button class="danger full" type="submit">Delete {{ rule.keyword }}</button></form>
+</details>
+{% endblock %}

@@ -1,11 +1,53 @@
-# Meta app setup (Milestone 1)
+# Milestone 1: verify the webhook with Meta
 
-Verify every name below against the current Instagram Messaging API docs; Meta renames things.
+Meta changes dashboard labels often. If a menu name below doesn't match, look for the nearest equivalent
+and check the current docs: https://developers.facebook.com/docs/instagram-platform/webhooks
 
-1. Instagram account switched to Professional (Business or Creator).
-2. Create a Meta app, add the Instagram product (Instagram API with Instagram Login, or via a linked Facebook Page).
-3. Development mode + Standard Access is enough for your own account. No app review needed yet.
-4. Generate a long-lived token, store with `wrangler secret put IG_ACCESS_TOKEN`. Never paste it in chat.
-5. Webhook callback: `https://<tunnel-or-worker>/webhook`, verify token = `VERIFY_TOKEN`.
-6. Subscribe to fields: comments, messages, messaging_postbacks (names to verify).
-7. Comment on your own post from a second account and confirm the event row lands in `events`.
+## 1. Run locally
+```bash
+source .venv/bin/activate
+pip install -e ".[dev]"          # picks up new deps
+pytest                           # 17 should pass
+uvicorn app.main:app --port 8000
+```
+Without `DATABASE_URL` the app still answers Meta and logs every event, it just doesn't store them.
+
+## 2. Open a tunnel (second terminal)
+```bash
+cloudflared tunnel --url http://localhost:8000
+```
+Copy the `https://<random>.trycloudflare.com` URL. It changes every time you restart cloudflared,
+so you'd have to re-enter it in Meta each time (a named tunnel or the Render URL fixes that later).
+
+Check it from your machine:
+```bash
+curl "https://<random>.trycloudflare.com/webhook?hub.mode=subscribe&hub.verify_token=<your VERIFY_TOKEN>&hub.challenge=123"
+# -> 123
+python scripts/send_test_event.py https://<random>.trycloudflare.com
+# -> 200 ok
+```
+
+## 3. Point Meta at it
+1. developers.facebook.com → your app → **Instagram → API setup with Instagram login → Configure webhooks**.
+2. Callback URL: `https://<random>.trycloudflare.com/webhook`
+3. Verify token: the same value as `VERIFY_TOKEN` in `.env`. Click **Verify and save**.
+   The uvicorn log shows `"webhook verify", "ok": true`.
+4. Subscribe to the fields **comments**, **messages** and **messaging_postbacks**.
+5. Use the **Test** button next to `comments`. The log should show `event received`, and no `bad signature`.
+
+## 4. If you see "bad signature"
+Instagram Login apps have their own **Instagram app secret** (Instagram → API setup with Instagram login →
+Business login settings), separate from the Meta App secret under App settings → Basic.
+Put whichever one makes the Test event pass into `META_APP_SECRET`, then restart uvicorn.
+
+## 5. Real events from your account
+- Your Instagram account must be Professional (Business or Creator) and connected in the app's API setup
+  (generate token step), which also enables webhook delivery for that account.
+- In development mode, real events arrive only for accounts with a role on the app. Comment on your own
+  post from a second account to test. Verify the current rules in the docs if nothing arrives.
+
+## Done when
+- [ ] Meta shows the callback as verified
+- [ ] Dashboard Test events log `event received`
+- [ ] A real comment logs `event received`
+- [ ] Once `DATABASE_URL` is set: the event is a row in `events` with `status = done`

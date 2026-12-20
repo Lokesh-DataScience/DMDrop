@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#c1358f"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="robots" content="noindex">
+<title>{% block title %}DM Bot{% endblock %}</title>
+<link rel="manifest" href="/admin/manifest.webmanifest"><link rel="icon" href="/admin/static/icon.svg">
+<link rel="apple-touch-icon" href="/admin/static/icon.svg"><link rel="stylesheet" href="/admin/static/style.css">
+</head><body>
+{% if paused %}<div class="banner">Automation is paused: comments and taps get no reply</div>{% endif %}
+<header><h1>{% block h1 %}{% endblock %}</h1>{% block head_action %}{% endblock %}</header>
+<main>
+{% if msg %}<div class="flash ok">{{ msg }}</div>{% endif %}
+{% if err %}<div class="flash err">{{ err }}</div>{% endif %}
+{% if not db %}<div class="flash err">Database not connected. Set DATABASE_URL in .env and restart.</div>{% endif %}
+{% block content %}{% endblock %}
+</main>
+{% set p = request.url.path %}
+<nav class="tabbar">
+ <a href="/admin" class="{{ 'act' if p == '/admin' }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
+ <a href="/admin/rules" class="{{ 'act' if p.startswith('/admin/rules') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M4 12h16M4 17h7"/><circle cx="18" cy="7" r="2"/></svg>Rules</a>
+ <a href="/admin/replies" class="{{ 'act' if p.startswith('/admin/replies') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg>Replies</a>
+ <a href="/admin/contacts" class="{{ 'act' if p.startswith('/admin/contacts') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 11a3 3 0 1 0 0-6M22 21c0-3-2-5-5-5"/></svg>Contacts</a>
+ <a href="/admin/logs" class="{{ 'act' if p.startswith('/admin/logs') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/></svg>Logs</a>
+</nav>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("/admin/sw.js",{scope:"/admin/"})}</script>
+</body></html>

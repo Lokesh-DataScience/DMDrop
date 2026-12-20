@@ -1,0 +1,8 @@
+<label>Keyword</label><input name="keyword" value="{{ r.keyword if r else '' }}" required placeholder="GUIDE">
+<label>Match</label>
+<select name="match_mode">{% for m in modes %}<option value="{{ m }}" {{ 'selected' if r and r.match_mode == m }}>{{ {'word':'Word (guide ≠ guidebook)','contains':'Contains anywhere','exact':'Whole comment only'}[m] }}</option>{% endfor %}</select>
+<label>Resource name (fills {resource})</label><input name="resource_name" value="{{ r.resource_name if r else '' }}" required placeholder="the free guide">
+<label>Resource link (sent only to followers)</label><input name="resource_url" type="url" value="{{ r.resource_url if r else '' }}" required placeholder="https://">
+<label>Only on this post ID (optional)</label><input name="media_id" value="{{ (r.media_id or '') if r else '' }}" inputmode="numeric" placeholder="any post">
+<label>Tags for commenters (optional, space separated)</label><input name="tags" value="{{ r.tags|join(' ') if r else '' }}" placeholder="guide lead-magnet">
+<label>Priority (higher wins when several match)</label><input name="priority" type="number" value="{{ r.priority if r else 0 }}">

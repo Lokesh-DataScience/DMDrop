@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block h1 %}Contacts{% endblock %}
+{% block head_action %}<a class="small" href="/admin/contacts.csv{{ '?' ~ qs if qs }}">Export CSV</a>{% endblock %}
+{% block content %}
+<form method="get" action="/admin/contacts" class="card">
+ <input name="q" value="{{ q }}" placeholder="Search @username or name" type="search">
+ <div class="row" style="margin-top:8px"><select name="tag" style="flex:1"><option value="">All tags</option>{% for t in all_tags %}<option value="{{ t }}" {{ 'selected' if t == tag }}>{{ t }}</option>{% endfor %}</select>
+ <button type="submit">Filter</button></div>
+</form>
+<div class="mut">{{ total }} contact(s)</div>
+<div class="card list">
+{% for c in contacts %}
+<a class="item" href="/admin/contacts/{{ c.id }}">
+ <div class="row between"><b>{{ "@" ~ c.username if c.username else c.igsid }}</b><span class="mut">{{ c.created_at.strftime("%d %b") }}</span></div>
+ <div>{% for t in c.tags %}<span class="pill {{ t }}">{{ t }}</span>{% endfor %}</div>
+</a>
+{% else %}<div class="mut">No contacts match.</div>{% endfor %}
+</div>
+{% if pages > 1 %}<div class="row between">
+ {% if page > 1 %}<a class="btn sec" href="?{{ qs ~ '&' if qs }}page={{ page - 1 }}">Previous</a>{% else %}<span></span>{% endif %}
+ <span class="mut">{{ page }} / {{ pages }}</span>
+ {% if page < pages %}<a class="btn sec" href="?{{ qs ~ '&' if qs }}page={{ page + 1 }}">Next</a>{% endif %}
+</div>{% endif %}
+{% endblock %}

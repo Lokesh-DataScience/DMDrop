@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block h1 %}Dashboard{% endblock %}
+{% block head_action %}<form method="post" action="/admin/logout" class="inline"><button class="sec small" type="submit">Sign out</button></form>{% endblock %}
+{% block content %}
+{% if db %}
+<form method="post" action="/admin/pause" class="card row between">
+ <div><b>{{ "Paused" if paused else "Running" }}</b><div class="mut">{{ "Comments and taps are not answered." if paused else "Replying to keyword comments and button taps." }}</div></div>
+ <input type="hidden" name="value" value="{{ 'off' if paused else 'on' }}">
+ <button type="submit" class="{{ '' if paused else 'sec' }}">{{ "Resume" if paused else "Pause" }}</button>
+</form>
+{% if stats %}
+<div class="grid">
+ <div class="stat"><b>{{ stats.delivered }}</b><span>Leads delivered</span></div>
+ <div class="stat"><b>{{ stats.contacts }}</b><span>Contacts</span></div>
+ <div class="stat"><b>{{ stats.comments_24h }}</b><span>Keyword comments, 24h</span></div>
+ <div class="stat"><b>{{ stats.delivered_24h }}</b><span>Resources sent, 24h</span></div>
+ <div class="stat"><b>{{ stats.awaiting }}</b><span>Waiting for follow</span></div>
+ <div class="stat"><b>{{ stats.no_follow }}</b><span>Didn't follow</span></div>
+ <div class="stat"><b>{{ stats.active_rules }}</b><span>Active rules</span></div>
+ <div class="stat"><b style="color:{{ 'var(--bad)' if stats.failed else 'inherit' }}">{{ stats.failed }}</b><span>Failed events</span></div>
+</div>
+<div class="card"><div class="row between"><h2>Recent activity</h2><a class="small" href="/admin/logs">All logs</a></div>
+ {% for e in events %}
+ <div class="row between small" style="padding:6px 0;border-bottom:1px solid var(--line)">
+  <span>{{ e.type }}</span><span class="pill {{ e.status }}">{{ e.status }}</span>
+  <span class="mut">{{ e.created_at.strftime("%d %b %H:%M") }} UTC</span>
+ </div>
+ {% else %}<div class="mut">No events yet.</div>{% endfor %}
+ {% if stats.last_event %}<div class="mut" style="margin-top:6px">Last webhook: {{ stats.last_event.strftime("%d %b %H:%M") }} UTC · pending: {{ stats.pending }}</div>{% endif %}
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

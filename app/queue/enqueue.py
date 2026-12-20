@@ -1,1 +1,69 @@
 # app/queue/enqueue.py — flatten a webhook payload into events rows; ON CONFLICT (external_id) DO NOTHING.
+import hashlib
+import json
+from dataclasses import dataclass
+from typing import Any
+
+import asyncpg
+
+
+@dataclass(frozen=True)
+class ParsedEvent:
+    external_id: str
+    type: str
+    payload: dict[str, Any]
+
+
+def _fingerprint(obj: Any) -> str:
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:32]
+
+
+def _messaging_event(entry_id: str, item: dict[str, Any]) -> ParsedEvent:
+    if "postback" in item:
+        etype, mid = "postback", item["postback"].get("mid")
+    elif "message" in item:
+        etype, mid = "message", item["message"].get("mid")
+    elif "read" in item:
+        etype, mid = "read", item["read"].get("mid")
+    else:
+        etype, mid = "messaging_other", None
+    ext = f"{etype}:{mid}" if mid else f"{etype}:{_fingerprint(item)}"
+    return ParsedEvent(ext, etype, {"entry_id": entry_id, **item})
+
+
+def _change_event(entry_id: str, entry_time: Any, change: dict[str, Any]) -> ParsedEvent:
+    field = str(change.get("field", "unknown"))
+    value = change.get("value") or {}
+    obj_id = value.get("id") if isinstance(value, dict) else None
+    ext = f"{field}:{obj_id}" if obj_id else f"{field}:{_fingerprint(change)}"
+    return ParsedEvent(ext, field, {"entry_id": entry_id, "entry_time": entry_time, "field": field, "value": value})
+
+
+def parse_webhook(body: dict[str, Any]) -> list[ParsedEvent]:
+    """Pure. One webhook POST can batch several entries, each with several changes or messages."""
+    events: list[ParsedEvent] = []
+    for entry in body.get("entry") or []:
+        entry_id = str(entry.get("id", ""))
+        for change in entry.get("changes") or []:
+            events.append(_change_event(entry_id, entry.get("time"), change))
+        for item in entry.get("messaging") or []:
+            events.append(_messaging_event(entry_id, item))
+    return events
+
+
+async def store_events(pool: asyncpg.Pool, events: list[ParsedEvent]) -> int:
+    """Insert, dropping duplicates by external_id. Returns how many were new."""
+    if not events:
+        return 0
+    rows = await pool.fetch(
+        """
+        insert into events (external_id, type, payload)
+        select * from unnest($1::text[], $2::text[], $3::jsonb[])
+        on conflict (external_id) do nothing
+        returning id
+        """,
+        [e.external_id for e in events],
+        [e.type for e in events],
+        [json.dumps(e.payload) for e in events],
+    )
+    return len(rows)

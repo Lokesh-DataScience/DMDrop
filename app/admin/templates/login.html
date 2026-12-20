@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Sign in · DM Bot</title>
+<link rel="manifest" href="/admin/manifest.webmanifest"><link rel="stylesheet" href="/admin/static/style.css">
+<link rel="apple-touch-icon" href="/admin/static/icon.svg"></head>
+<body style="padding:0"><main style="max-width:380px;padding-top:12vh">
+<div style="text-align:center"><img src="/admin/static/icon.svg" width="72" height="72" alt=""><h1 style="font-size:22px">DM Bot control panel</h1></div>
+{% if err %}<div class="flash err">{{ err }}</div>{% endif %}
+<form method="post" action="/admin/login" class="card">
+<label for="pw">Password</label>
+<input id="pw" name="password" type="password" autocomplete="current-password" required autofocus>
+<button class="full" type="submit">Sign in</button>
+</form></main></body></html>

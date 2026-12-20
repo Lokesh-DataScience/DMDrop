@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block h1 %}Rules{% endblock %}
+{% block content %}
+<details class="card" {{ 'open' if not rules }}><summary>+ Add rule</summary>
+<form method="post" action="/admin/rules">{% with r = None %}{% include "_rule_fields.html" %}{% endwith %}
+<button class="full" type="submit">Add rule</button></form></details>
+{% for r in rules %}
+<div class="card">
+ <div class="row between"><h2>{{ r.keyword }}</h2><span class="pill {{ 'on' if r.active else 'off' }}">{{ "On" if r.active else "Off" }}</span></div>
+ <div class="small">→ {{ r.resource_name }}</div>
+ <div class="mut">{{ r.match_mode }} match · {{ "post " ~ r.media_id if r.media_id else "any post" }} · {{ r.delivered }}/{{ r.leads }} delivered</div>
+ {% if r.tags %}<div>{% for t in r.tags %}<span class="pill">{{ t }}</span>{% endfor %}</div>{% endif %}
+ <div class="row" style="margin-top:10px">
+  <a class="btn sec" href="/admin/rules/{{ r.id }}">Edit</a>
+  <form method="post" action="/admin/rules/{{ r.id }}/toggle" class="inline"><button class="sec" type="submit">{{ "Turn off" if r.active else "Turn on" }}</button></form>
+  <a class="btn sec" href="/admin/replies?pool=dm">Replies</a>
+ </div>
+</div>
+{% else %}{% if db %}<div class="mut">No rules yet. Add one above.</div>{% endif %}{% endfor %}
+{% endblock %}

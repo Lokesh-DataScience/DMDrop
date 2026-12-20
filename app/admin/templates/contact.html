@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block h1 %}{{ "@" ~ c.username if c.username else "Contact" }}{% endblock %}
+{% block head_action %}<a href="/admin/contacts" class="small">Back</a>{% endblock %}
+{% block content %}
+<div class="card">
+ <div class="mut">{{ c.first_name or "" }} · ID {{ c.igsid }} · since {{ c.created_at.strftime("%d %b %Y") }}</div>
+ <div class="mut">Follows you: {{ {True:"yes", False:"no"}.get(c.is_following, "unknown") }} · Last message or tap: {{ c.last_user_msg_at.strftime("%d %b %H:%M") ~ " UTC" if c.last_user_msg_at else "never" }}</div>
+</div>
+<div class="card"><h2>Tags</h2>
+ <div>{% for t in c.tags %}<form method="post" action="/admin/contacts/{{ c.id }}/tags" class="inline"><input type="hidden" name="remove" value="{{ t }}"><button class="pill {{ t }}" style="min-height:0;padding:4px 10px;font-weight:400" type="submit" title="Remove">{{ t }} ✕</button></form>{% else %}<span class="mut">No tags</span>{% endfor %}</div>
+ <form method="post" action="/admin/contacts/{{ c.id }}/tags" class="row" style="margin-top:8px"><input name="add" placeholder="new tag" style="flex:1" required><button type="submit">Add</button></form>
+</div>
+<div class="card"><h2>Fields</h2>
+ <table>{% for k, v in fields.items() %}<tr><td class="mut">{{ k }}</td><td>{{ v }}</td></tr>{% else %}<tr><td class="mut">No fields</td></tr>{% endfor %}</table>
+ <details><summary>Set or remove a field</summary>
+ <form method="post" action="/admin/contacts/{{ c.id }}/fields"><label>Name</label><input name="key" required placeholder="email">
+ <label>Value (leave empty to remove)</label><input name="value"><button class="full" type="submit">Save</button></form></details>
+</div>
+<div class="card"><h2>Leads</h2>
+ {% for l in leads %}<div class="row between small" style="padding:4px 0"><span>{{ l.keyword }} → {{ l.resource_name }}</span><span class="pill {{ l.status }}">{{ l.status }}</span></div>
+ <div class="mut">nudges {{ l.nudge_count }}{{ " · delivered " ~ l.delivered_at.strftime("%d %b %H:%M") if l.delivered_at }}</div>
+ {% else %}<span class="mut">No leads</span>{% endfor %}
+</div>
+<div class="card"><h2>Conversation</h2>
+ {% for m in messages|reverse %}<div class="msg {{ m.direction }}"><div class="mut">{{ m.kind }} · {{ m.sent_at.strftime("%d %b %H:%M") }}</div>{{ m.body or "" }}</div>
+ {% else %}<span class="mut">Nothing yet</span>{% endfor %}
+</div>
+<details class="card"><summary>Reset or delete…</summary>
+ <p class="mut">Reset clears leads, nudges and tags, for testing. Delete removes the contact and all their history, for data-removal requests.</p>
+ <form method="post" action="/admin/contacts/{{ c.id }}/reset"><button class="sec full" type="submit">Reset contact</button></form>
+ <form method="post" action="/admin/contacts/{{ c.id }}/delete"><button class="danger full" type="submit">Delete contact permanently</button></form>
+</details>
+{% endblock %}

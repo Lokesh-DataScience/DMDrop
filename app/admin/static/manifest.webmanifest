@@ -1,0 +1,12 @@
+{
+  "name": "DM Automation",
+  "short_name": "DM Bot",
+  "start_url": "/admin",
+  "scope": "/admin/",
+  "display": "standalone",
+  "background_color": "#0f0f13",
+  "theme_color": "#c1358f",
+  "icons": [
+    {"src": "/admin/static/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}

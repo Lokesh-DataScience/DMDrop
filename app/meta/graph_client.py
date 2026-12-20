@@ -1,2 +1,106 @@
-# app/meta/graph_client.py — httpx wrapper: private_reply, send_message, reply_to_comment, get_user_profile.
-# Logs every call with status (never the token). Endpoint shapes: verify against current IG Messaging API docs.
+# app/meta/graph_client.py — Graph API calls, via graph.instagram.com or graph.facebook.com (see META_LOGIN_TYPE).
+# Logs every call with its status (never the token).
+# Docs: https://developers.facebook.com/docs/instagram-platform/private-replies/ (Instagram login)
+#       https://developers.facebook.com/docs/messenger-platform/instagram/features/private-replies/ (Page)
+import logging
+import re
+import time
+from typing import Any, Protocol
+
+import httpx
+
+from app.lib.logging import log
+from app.meta.errors import TransientError, classify
+
+logger = logging.getLogger("graph")
+HOSTS = {
+    "instagram": "https://graph.instagram.com",  # Instagram Login, IGAA... token, send as IG user ID
+    "unified": "https://graph.facebook.com",    # Unified login, system-user EAA... token, send as IG user ID
+    "facebook": "https://graph.facebook.com",   # Facebook Login, Page token, send as Page ID
+}
+_VERSION_RE = re.compile(r"^v\d+\.\d+$")
+
+
+class Messenger(Protocol):
+    async def send_private_reply(self, comment_id: str, text: str,
+                                 button: tuple[str, str] | None = None) -> dict[str, Any]: ...
+
+    async def reply_to_comment(self, comment_id: str, text: str) -> dict[str, Any]: ...
+
+    async def send_message(self, igsid: str, text: str, button: tuple[str, str] | None = None) -> dict[str, Any]: ...
+
+    async def get_user_profile(self, igsid: str) -> dict[str, Any]: ...
+
+
+def message_body(recipient: dict[str, str], text: str, button: tuple[str, str] | None) -> dict[str, Any]:
+    """Pure. button = (title, postback payload). With a button, sends a one-button template."""
+    if button is None:
+        return {"recipient": recipient, "message": {"text": text}}
+    title, payload = button
+    return {"recipient": recipient, "message": {"attachment": {"type": "template", "payload": {
+        "template_type": "button", "text": text[:640],
+        "buttons": [{"type": "postback", "title": title, "payload": payload}]}}}}
+
+
+def private_reply_body(comment_id: str, text: str, button: tuple[str, str] | None) -> dict[str, Any]:
+    return message_body({"comment_id": comment_id}, text, button)
+
+
+class GraphClient:
+    def __init__(self, http: httpx.AsyncClient, token: str, version: str, sender_id: str,
+                 login_type: str = "instagram") -> None:
+        """sender_id is the IG account ID (instagram login) or the linked Facebook Page ID (facebook login)."""
+        if not _VERSION_RE.match(version):
+            raise ValueError(f"GRAPH_API_VERSION must look like v23.0, got {version!r}")
+        if login_type not in HOSTS:
+            raise ValueError(f"META_LOGIN_TYPE must be one of {sorted(HOSTS)}, got {login_type!r}")
+        if not sender_id:
+            raise ValueError("sender id missing: set FB_PAGE_ID when META_LOGIN_TYPE=facebook")
+        self._http, self._token, self._version = http, token, version
+        self._sender_id, self._base = sender_id, HOSTS[login_type]
+
+    async def _post(self, path: str, json: dict[str, Any], op: str) -> dict[str, Any]:
+        return await self._call("POST", path, op, json=json)
+
+    async def _call(self, method: str, path: str, op: str, json: dict[str, Any] | None = None,
+                    params: dict[str, str] | None = None) -> dict[str, Any]:
+        url = f"{self._base}/{self._version}/{path}"
+        started = time.monotonic()
+        try:
+            r = await self._http.request(method, url, json=json, params=params,
+                                         headers={"Authorization": f"Bearer {self._token}"})
+        except httpx.HTTPError as exc:
+            log(logger, "graph call failed", logging.ERROR, op=op, error=type(exc).__name__)
+            raise TransientError(0, None, None, type(exc).__name__) from exc
+        ms = int((time.monotonic() - started) * 1000)
+        try:
+            body: Any = r.json()
+        except ValueError:
+            body = {}
+        if r.is_success:
+            log(logger, "graph call", op=op, status=r.status_code, ms=ms)
+            return body if isinstance(body, dict) else {}
+        err = classify(r.status_code, body)
+        log(logger, "graph call", logging.WARNING, op=op, status=r.status_code, ms=ms,
+            error_type=type(err).__name__, code=err.code, subcode=err.subcode, error=err.message)
+        raise err
+
+    async def send_private_reply(self, comment_id: str, text: str,
+                                 button: tuple[str, str] | None = None) -> dict[str, Any]:
+        """One DM to the commenter, within 7 days of the comment. Returns recipient_id and message_id."""
+        return await self._post(f"{self._sender_id}/messages", private_reply_body(comment_id, text, button),
+                                op="private_reply")
+
+    async def reply_to_comment(self, comment_id: str, text: str) -> dict[str, Any]:
+        """Public reply under the comment. Returns the new comment's id."""
+        return await self._post(f"{comment_id}/replies", {"message": text}, op="public_reply")
+
+    async def send_message(self, igsid: str, text: str, button: tuple[str, str] | None = None) -> dict[str, Any]:
+        """Normal DM. Only valid inside the 24h window after the user's last message or tap."""
+        return await self._post(f"{self._sender_id}/messages", message_body({"id": igsid}, text, button),
+                                op="send_message")
+
+    async def get_user_profile(self, igsid: str) -> dict[str, Any]:
+        """Needs the user's consent (they messaged or tapped). Includes is_user_follow_business."""
+        return await self._call("GET", igsid, "user_profile",
+                                params={"fields": "name,username,is_user_follow_business"})

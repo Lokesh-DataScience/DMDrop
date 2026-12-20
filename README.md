@@ -3,7 +3,8 @@
 Free, self-hostable comment-to-DM automation for Instagram (a lightweight ManyChat alternative).
 
 **Stack:** Python 3.11+ · FastAPI · asyncpg on Supabase Postgres (free tier) · httpx · pytest · mypy strict.
-**Current milestone:** 1 of 7 (Meta app created, webhook verified, all events logged). See `docs/milestones.md`.
+**Status:** Milestones 1 to 5 done. Milestone 6 skipped for now (Lokesh's call); built the phone control panel instead: `docs/control-panel.md`.
+**Meta route in use:** Unified login (`META_LOGIN_TYPE=unified`, system-user token, graph.facebook.com v27.0). See `docs/unified-login-setup.md`.
 
 ## Layout
 | Path | What lives there |
@@ -20,9 +21,11 @@ Free, self-hostable comment-to-DM automation for Instagram (a lightweight ManyCh
 | `app/variants/` | Shuffle-bag rotation and `{first_name}` / `{resource}` rendering |
 | `app/meta/` | Graph API client, typed errors, long-lived token refresh |
 | `app/db/` | asyncpg pool and per-table repositories |
+| `app/admin/` | Phone control panel at `/admin` (password login, dashboard, rules, replies, contacts, logs) |
 | `app/lib/` | Structured JSON logger (never logs secrets) |
 | `migrations/` | SQL schema, applied in order |
 | `content/variants/` | Default DM, public reply and nudge variant pools |
+| `scripts/` | `rules.py` (add/list keyword rules), `contacts.py` (list/segment/tag/export/delete contacts), `meta_check.py` (token + webhook subscription), `send_test_event.py` (signed fake webhook) |
 | `tests/` | Unit tests (signature, matcher, shuffle bag, flow runner, follow gate) |
 | `docs/` | Architecture, Meta app setup, milestones |
 

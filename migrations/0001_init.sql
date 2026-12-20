@@ -63,15 +63,7 @@ create table reply_variants (
   active       boolean not null default true
 );
 
--- NEW: persistent shuffle-bag state, so rotation survives across stateless Worker invocations.
-create table variant_bags (
-  account_id      uuid not null references accounts(id) on delete cascade,
-  rule_id         uuid,                      -- null = default pool
-  pool            text not null,
-  remaining       uuid[] not null default '{}',
-  last_variant_id uuid,
-  primary key (account_id, pool, rule_id)
-);
+-- variant_bags: created in 0002_variant_bags_key.sql
 
 create table flow_runs (
   id           uuid primary key default gen_random_uuid(),
