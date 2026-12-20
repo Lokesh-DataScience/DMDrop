@@ -46,6 +46,10 @@ python scripts/meta_check.py fb subscribe
 - `subscribe feed` returns `{"success":true}`.
 
 ## 3. Webhooks in the App Dashboard
+**What worked for this project:** the dashboard's Webhooks page couldn't be found, so the Page webhook was set
+with the app-level API instead: `POST /{app-id}/subscriptions` (object `page`, field `feed`, same callback URL
+and verify token, app access token).
+
 Webhooks → object **Page** → same callback URL (`https://<name>.onrender.com/webhook`) and verify token →
 subscribe the **feed** field. Same app, so the same `META_APP_SECRET` checks the signature.
 
@@ -58,7 +62,9 @@ subscribe the **feed** field. Same app, so the same `META_APP_SECRET` checks the
 1. Panel → Rules → + Add rule → Platform **Facebook Page** → keyword → Add.
 2. Panel → Replies → **Facebook reply** tab to edit texts ({first_name} = commenter's first name).
 3. From another Facebook profile, comment the keyword on a Page post. Within seconds a reply appears.
-   Render logs: `fb comment replied`. While the app is in development mode, the commenter may need a role on the app.
+   Render logs: `fb comment replied`.
+   **The app must be Live** (App Dashboard → publish, with a privacy policy URL; a public Google Doc worked).
+   In Development mode, Page comment webhooks never arrived for ordinary commenters.
 
 | Log shows | Meaning |
 |---|---|

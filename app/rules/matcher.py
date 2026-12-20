@@ -5,6 +5,9 @@ from dataclasses import dataclass
 
 _NON_WORD = re.compile(r"[^\w\s]", re.UNICODE)
 _SPACES = re.compile(r"\s+")
+# Skin tones, variation selectors and whitespace don't change which emoji it is: 🙌🏻 == 🙌 == 🙌️
+_EMOJI_NOISE = re.compile("[\U0001F3FB-\U0001F3FF\uFE0E\uFE0F\\s]")
+ANY_EMOJI = "{any_emoji}"   # special keyword: a comment made only of emoji (and punctuation)
 
 
 @dataclass(frozen=True)
@@ -27,10 +30,31 @@ def normalize(text: str) -> str:
     return _SPACES.sub(" ", t).strip()
 
 
-def matches(rule: Rule, text: str) -> bool:
-    kw, body = normalize(rule.keyword), normalize(text)
-    if not kw:
+def emoji_core(text: str) -> str:
+    """Text with skin tones, variation selectors and spaces removed, for comparing emoji."""
+    return _EMOJI_NOISE.sub("", text)
+
+
+def is_emoji_only(text: str) -> bool:
+    core = emoji_core(text)
+    return bool(core) and not normalize(text) and any(unicodedata.category(ch) == "So" for ch in core)
+
+
+def _matches_emoji(keyword: str, mode: str, text: str) -> bool:
+    ek, body = emoji_core(keyword), emoji_core(text)
+    if not ek or not body:
         return False
+    if mode == "exact":  # only this emoji, once or repeated: "🙌🏻🙌🏻" matches 🙌
+        return body.replace(ek, "") == ""
+    return ek in body
+
+
+def matches(rule: Rule, text: str) -> bool:
+    if rule.keyword.strip().lower() == ANY_EMOJI:
+        return is_emoji_only(text)
+    kw, body = normalize(rule.keyword), normalize(text)
+    if not kw:  # emoji keyword such as 🙌 or 🔥
+        return _matches_emoji(rule.keyword, rule.match_mode, text)
     if rule.match_mode == "exact":
         return body == kw
     if rule.match_mode == "word":
@@ -43,4 +67,6 @@ def match_rule(text: str, media_id: str | None, rules: list[Rule]) -> Rule | Non
     hits = [r for r in rules if (r.media_id is None or r.media_id == media_id) and matches(r, text)]
     if not hits:
         return None
-    return max(hits, key=lambda r: (r.media_id is not None, r.priority, len(normalize(r.keyword))))
+    # Specific keywords beat the {any_emoji} catch-all.
+    return max(hits, key=lambda r: (r.media_id is not None, r.priority, r.keyword.strip().lower() != ANY_EMOJI,
+                                    len(normalize(r.keyword)) or len(emoji_core(r.keyword))))

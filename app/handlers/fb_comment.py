@@ -48,8 +48,11 @@ async def handle_fb_comment(pool: asyncpg.Pool, fb: FbReplier, account_id: str, 
                             payload: dict[str, Any], jitter_max_s: float = 4.0) -> str:
     c = parse_fb_comment(payload)
     if c is None:
+        v = payload.get("value") or {}
+        log(logger, "fb event skipped", reason="not_a_new_comment", item=v.get("item"), verb=v.get("verb"))
         return "ignored"
     if c.from_id == page_id:  # our own replies come back as comments too
+        log(logger, "fb comment skipped", comment_id=c.comment_id, reason="posted_by_page")
         return "ignored"
     rule = match_rule(c.text, c.post_id, await active_rules(pool, account_id, FB_TRIGGER))
     if rule is None:
@@ -59,6 +62,7 @@ async def handle_fb_comment(pool: asyncpg.Pool, fb: FbReplier, account_id: str, 
         """insert into comment_replies (comment_id, rule_id) values ($1, $2::uuid)
            on conflict (comment_id) do nothing returning comment_id""", c.comment_id, rule.id)
     if claimed is None:
+        log(logger, "fb comment skipped", comment_id=c.comment_id, reason="already_replied")
         return "ignored"
     v = await next_variant(pool, account_id, rule.id, FB_POOL)
     if v is None:

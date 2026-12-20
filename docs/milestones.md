@@ -10,3 +10,4 @@
 
 ## Deployment
 - [x] Live on Render, Singapore, free plan, from a private GitHub repo (2026-12-20). Meta webhook points at the onrender.com URL.
+- [x] Facebook Page comment replies: Page token for "Hired Together" obtained via me/accounts (Route A), Page feed subscribed (2026-12-20). Working in production after switching the Meta app to Live.

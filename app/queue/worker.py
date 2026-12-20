@@ -57,6 +57,7 @@ async def _process(row: asyncpg.Record, deps: WorkerDeps) -> str:
         return await handle_postback(deps.pool, deps.messenger, deps.account_id, payload)
     if row["type"] == "feed":
         if deps.fb is None or deps.fb_page_id is None:
+            log(logger, "facebook event ignored: FB_PAGE_ID / FB_PAGE_TOKEN not set", logging.WARNING)
             return "ignored"
         return await handle_fb_comment(deps.pool, deps.fb, deps.account_id, deps.fb_page_id, payload,
                                        deps.comment.jitter_max_s)

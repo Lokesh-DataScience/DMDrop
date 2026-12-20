@@ -3,7 +3,7 @@
 <label>Platform</label>
 <select name="trigger_type"><option value="comment">Instagram: comment → DM with link (follow gate)</option><option value="fb_comment">Facebook Page: comment → public reply</option></select>
 {% else %}<div class="mut">{{ "Facebook Page: comment → public reply" if fb else "Instagram: comment → DM with link" }}</div>{% endif %}
-<label>Keyword</label><input name="keyword" value="{{ r.keyword if r else '' }}" required placeholder="GUIDE">
+<label>Keyword: a word, an emoji like 🙌 (any skin tone), or {any_emoji} for any emoji-only comment</label><input name="keyword" value="{{ r.keyword if r else '' }}" required placeholder="GUIDE or 🙌">
 <label>Match</label>
 <select name="match_mode">{% for m in modes %}<option value="{{ m }}" {{ 'selected' if r and r.match_mode == m }}>{{ {'word':'Word (guide ≠ guidebook)','contains':'Contains anywhere','exact':'Whole comment only'}[m] }}</option>{% endfor %}</select>
 <label>Resource name (fills {resource}){{ " · optional for Facebook" if not r or fb }}</label><input name="resource_name" value="{{ r.resource_name if r else '' }}" placeholder="the free guide">
