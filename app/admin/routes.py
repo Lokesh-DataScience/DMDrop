@@ -31,7 +31,8 @@ HERE = Path(__file__).parent
 templates = Jinja2Templates(directory=str(HERE / "templates"))
 router = APIRouter(prefix="/admin", include_in_schema=False)
 limiter = LoginLimiter()
-POOLS = ("dm", "public", "nudge")
+POOLS = ("dm", "public", "nudge", "fb_reply")
+TRIGGERS = {"comment": "Instagram", "fb_comment": "Facebook"}
 MATCH_MODES = ("word", "contains", "exact")
 PAGE = 30
 
@@ -189,38 +190,46 @@ async def rules_page(request: Request, _: Guard) -> Response:
         select r.*, (select count(*) from leads l where l.rule_id = r.id) as leads,
                (select count(*) from leads l where l.rule_id = r.id and l.status = 'delivered') as delivered
         from rules r where account_id = $1 order by active desc, created_at desc""", acct) if pool else []
-    return await render(request, "rules.html", rules=rows, modes=MATCH_MODES)
+    return await render(request, "rules.html", rules=rows, modes=MATCH_MODES, triggers=TRIGGERS)
 
 
-def _rule_form(keyword: str, resource_name: str, resource_url: str, match_mode: str) -> str | None:
+def _rule_form(keyword: str, resource_name: str, resource_url: str, match_mode: str,
+               trigger: str = "comment") -> str | None:
+    if trigger not in TRIGGERS:
+        return "Unknown platform."
     if not keyword.strip():
         return "Keyword is required."
+    if match_mode not in MATCH_MODES:
+        return "Unknown match mode."
+    if trigger == "fb_comment":  # Facebook rules only reply publicly; a resource is optional
+        if resource_url.strip() and not resource_url.strip().lower().startswith(("https://", "http://")):
+            return "Resource link must start with https://"
+        return None
     if not resource_name.strip():
         return "Resource name is required."
     if not resource_url.strip().lower().startswith(("https://", "http://")):
         return "Resource link must start with https://"
-    if match_mode not in MATCH_MODES:
-        return "Unknown match mode."
     return None
 
 
 @router.post("/rules")
 async def rule_create(
-    request: Request, _: Guard, keyword: Annotated[str, Form()], resource_name: Annotated[str, Form()],
-    resource_url: Annotated[str, Form()], match_mode: Annotated[str, Form()] = "word",
+    request: Request, _: Guard, keyword: Annotated[str, Form()], resource_name: Annotated[str, Form()] = "",
+    resource_url: Annotated[str, Form()] = "", match_mode: Annotated[str, Form()] = "word",
     media_id: Annotated[str, Form()] = "", tags: Annotated[str, Form()] = "", priority: Annotated[int, Form()] = 0,
+    trigger_type: Annotated[str, Form()] = "comment",
 ) -> Response:
     pool, acct = _pool(request), _account(request)
     if pool is None:
         return back("/admin/rules", err="Database not connected.")
-    if problem := _rule_form(keyword, resource_name, resource_url, match_mode):
+    if problem := _rule_form(keyword, resource_name, resource_url, match_mode, trigger_type):
         return back("/admin/rules", err=problem)
     await pool.execute(
         """insert into rules (account_id, trigger_type, keyword, match_mode, media_id, resource_name,
                               resource_url, tags, priority)
-           values ($1, 'comment', $2, $3, $4, $5, $6, $7, $8)""",
+           values ($1, $9, $2, $3, $4, $5, $6, $7, $8)""",
         acct, keyword.strip(), match_mode, media_id.strip() or None, resource_name.strip(), resource_url.strip(),
-        _tags(tags), priority)
+        _tags(tags), priority, trigger_type)
     return back("/admin/rules", msg=f"Rule {keyword.strip()} added.")
 
 
@@ -230,7 +239,7 @@ async def rule_page(request: Request, _: Guard, rule_id: str) -> Response:
     rule = await _get_rule(pool, acct, rule_id)
     if rule is None:
         return back("/admin/rules", err="Rule not found.")
-    return await render(request, "rule_edit.html", rule=rule, modes=MATCH_MODES)
+    return await render(request, "rule_edit.html", rule=rule, modes=MATCH_MODES, triggers=TRIGGERS)
 
 
 async def _get_rule(pool: asyncpg.Pool | None, acct: str | None, rule_id: str) -> asyncpg.Record | None:
@@ -245,14 +254,15 @@ async def _get_rule(pool: asyncpg.Pool | None, acct: str | None, rule_id: str) -
 @router.post("/rules/{rule_id}")
 async def rule_update(
     request: Request, _: Guard, rule_id: str, keyword: Annotated[str, Form()],
-    resource_name: Annotated[str, Form()], resource_url: Annotated[str, Form()],
+    resource_name: Annotated[str, Form()] = "", resource_url: Annotated[str, Form()] = "",
     match_mode: Annotated[str, Form()] = "word", media_id: Annotated[str, Form()] = "",
     tags: Annotated[str, Form()] = "", priority: Annotated[int, Form()] = 0,
 ) -> Response:
     pool, acct = _pool(request), _account(request)
-    if await _get_rule(pool, acct, rule_id) is None or pool is None:
+    existing = await _get_rule(pool, acct, rule_id)
+    if existing is None or pool is None:
         return back("/admin/rules", err="Rule not found.")
-    if problem := _rule_form(keyword, resource_name, resource_url, match_mode):
+    if problem := _rule_form(keyword, resource_name, resource_url, match_mode, existing["trigger_type"]):
         return back(f"/admin/rules/{rule_id}", err=problem)
     await pool.execute(
         """update rules set keyword = $3, match_mode = $4, media_id = $5, resource_name = $6, resource_url = $7,
@@ -293,8 +303,9 @@ async def replies_page(request: Request, _: Guard) -> Response:
     pool, acct = _pool(request), _account(request)
     pool_name = request.query_params.get("pool", "dm")
     pool_name = pool_name if pool_name in POOLS else "dm"
-    rules = await pool.fetch("select id, keyword from rules where account_id = $1 order by keyword", acct) \
-        if pool else []
+    trigger = "fb_comment" if pool_name == "fb_reply" else "comment"
+    rules = await pool.fetch("select id, keyword from rules where account_id = $1 and trigger_type = $2 "
+                             "order by keyword", acct, trigger) if pool else []
     rows = await pool.fetch(
         """select v.*, r.keyword from reply_variants v left join rules r on r.id = v.rule_id
            where v.account_id = $1 and v.pool = $2 order by v.rule_id nulls first, v.id""", acct, pool_name) \

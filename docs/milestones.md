@@ -7,3 +7,6 @@
 - [x] 5. Follow gate, tags and custom fields (2026-12-20)
 - [ ] 6. Delays, conditions and a user-input node (skipped for now)
 - [ ] 7. Admin UI or visual builder, then analytics (admin UI done 2026-12-20: phone control panel; builder/analytics left)
+
+## Deployment
+- [x] Live on Render, Singapore, free plan, from a private GitHub repo (2026-12-20). Meta webhook points at the onrender.com URL.

@@ -72,5 +72,22 @@
     {
       "body": "Done! Look in your DMs 👀"
     }
+  ],
+  "fb_reply": [
+    {
+      "body": "Thanks {first_name}! 🙌"
+    },
+    {
+      "body": "Appreciate you, {first_name}! 💙"
+    },
+    {
+      "body": "Glad you liked it, {first_name}!"
+    },
+    {
+      "body": "Thank you for the comment, {first_name} 😊"
+    },
+    {
+      "body": "Love this, {first_name}! Thanks for being here 🙏"
+    }
   ]
 }

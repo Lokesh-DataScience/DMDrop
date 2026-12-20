@@ -39,9 +39,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                             s.meta_login_type)
         log(logger, "graph client ready", login_type=s.meta_login_type, version=s.graph_api_version)
         account_id = await ensure_account(pool, s.ig_account_id)
+        fb = None
+        if s.fb_page_id and s.fb_page_token is not None:
+            fb = GraphClient(http, s.fb_page_token.get_secret_value(), s.graph_api_version, s.fb_page_id, "facebook")
+            log(logger, "facebook page replies enabled", page_id=s.fb_page_id)
         app.state.deps = WorkerDeps(pool, graph, s.ig_account_id, account_id,
                                     CommentSettings(s.private_reply_text, s.test_media_id or None,
-                                                    s.public_reply_jitter_max_s))
+                                                    s.public_reply_jitter_max_s),
+                                    fb, s.fb_page_id if fb else None)
         if s.run_worker_loop:
             worker = asyncio.create_task(run_forever(app.state.deps, s.worker_poll_seconds))
     else:

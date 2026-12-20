@@ -35,6 +35,9 @@ def _change_event(entry_id: str, entry_time: Any, change: dict[str, Any]) -> Par
     field = str(change.get("field", "unknown"))
     value = change.get("value") or {}
     obj_id = value.get("id") if isinstance(value, dict) else None
+    if field == "feed" and isinstance(value, dict):  # Facebook Page: id the comment or post, per action
+        target = value.get("comment_id") or value.get("post_id")
+        obj_id = f"{value.get('item')}:{value.get('verb')}:{target}" if target else None
     ext = f"{field}:{obj_id}" if obj_id else f"{field}:{_fingerprint(change)}"
     return ParsedEvent(ext, field, {"entry_id": entry_id, "entry_time": entry_time, "field": field, "value": value})
 

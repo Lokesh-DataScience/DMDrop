@@ -139,6 +139,11 @@ def test_full_panel_flow(monkeypatch: pytest.MonkeyPatch) -> None:
             c.post(f"/admin/contacts/{cid}/delete")
             assert "@asha" not in c.get("/admin/contacts").text
             assert c.get("/admin/logs").status_code == 200
+            # facebook rule needs only a keyword
+            r = c.post("/admin/rules", data={"keyword": "THANKS", "trigger_type": "fb_comment"})
+            assert "added" in str(r.url)
+            assert "Facebook" in c.get("/admin/rules").text
+            assert c.get("/admin/replies?pool=fb_reply").status_code == 200
             # rule without leads can be deleted
             assert "deleted" in str(c.post(f"/admin/rules/{rule_id}/delete").url)
     finally:

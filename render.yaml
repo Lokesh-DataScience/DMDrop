@@ -35,3 +35,7 @@ services:
         sync: false
       - key: TEST_MEDIA_ID
         sync: false
+      - key: FB_PAGE_ID
+        sync: false
+      - key: FB_PAGE_TOKEN
+        sync: false

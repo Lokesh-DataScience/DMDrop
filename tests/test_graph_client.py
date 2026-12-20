@@ -87,3 +87,15 @@ async def test_unified_login_uses_ig_id_on_graph_facebook() -> None:
     g = GraphClient(httpx.AsyncClient(transport=httpx.MockTransport(handle)), "tok", "v27.0", "IGID", "unified")
     await g.send_private_reply("c1", "hi")
     assert seen["url"] == "https://graph.facebook.com/v27.0/IGID/messages"
+
+
+async def test_fb_comment_reply_request() -> None:
+    seen: dict[str, object] = {}
+
+    def handle(req: httpx.Request) -> httpx.Response:
+        seen["url"], seen["body"] = str(req.url), json.loads(req.content)
+        return httpx.Response(200, json={"id": "r1"})
+
+    g = GraphClient(httpx.AsyncClient(transport=httpx.MockTransport(handle)), "pagetok", "v27.0", "PAGE", "facebook")
+    assert await g.reply_to_fb_comment("123_456", "Thanks!") == {"id": "r1"}
+    assert seen == {"url": "https://graph.facebook.com/v27.0/123_456/comments", "body": {"message": "Thanks!"}}

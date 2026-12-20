@@ -23,7 +23,7 @@ async def seed_default_variants(conn: asyncpg.Connection, account_id: str) -> No
         return
     data = json.loads(VARIANTS.read_text(encoding="utf-8"))
     n = 0
-    for pool in ("dm", "public", "nudge"):
+    for pool in ("dm", "public", "nudge", "fb_reply"):
         for v in data.get(pool, []):
             await conn.execute(
                 "insert into reply_variants (account_id, pool, body, button_label) values ($1, $2, $3, $4)",

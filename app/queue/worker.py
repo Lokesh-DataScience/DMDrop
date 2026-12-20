@@ -10,6 +10,7 @@ import asyncpg
 
 from app.db.settings import is_paused
 from app.handlers.comment import CommentSettings, handle_comment
+from app.handlers.fb_comment import FbReplier, handle_fb_comment
 from app.handlers.messaging import handle_message
 from app.handlers.postback import handle_postback
 from app.lib.logging import log
@@ -27,6 +28,8 @@ class WorkerDeps:
     own_ig_id: str
     account_id: str  # accounts.id (uuid) for own_ig_id
     comment: CommentSettings
+    fb: FbReplier | None = None      # set when FB_PAGE_ID and FB_PAGE_TOKEN are configured
+    fb_page_id: str | None = None
 
 
 def is_own_event(payload: dict[str, Any], own_account_id: str) -> bool:
@@ -45,13 +48,18 @@ async def _process(row: asyncpg.Record, deps: WorkerDeps) -> str:
     if is_own_event(payload, deps.own_ig_id):
         return "ignored"
     log(logger, "event processing", event_id=row["id"], external_id=row["external_id"], type=row["type"])
-    if row["type"] in ("comments", "postback") and await is_paused(deps.pool):
+    if row["type"] in ("comments", "postback", "feed") and await is_paused(deps.pool):
         log(logger, "automation paused, not replying", event_id=row["id"])
         return "ignored"
     if row["type"] == "comments":
         return await handle_comment(deps.pool, deps.messenger, deps.account_id, payload, deps.comment)
     if row["type"] == "postback":
         return await handle_postback(deps.pool, deps.messenger, deps.account_id, payload)
+    if row["type"] == "feed":
+        if deps.fb is None or deps.fb_page_id is None:
+            return "ignored"
+        return await handle_fb_comment(deps.pool, deps.fb, deps.account_id, deps.fb_page_id, payload,
+                                       deps.comment.jitter_max_s)
     if row["type"] == "message":
         return await handle_message(deps.pool, deps.account_id, payload)
     return "done"  # reads and other types are only logged

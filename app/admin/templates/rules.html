@@ -6,14 +6,16 @@
 <button class="full" type="submit">Add rule</button></form></details>
 {% for r in rules %}
 <div class="card">
- <div class="row between"><h2>{{ r.keyword }}</h2><span class="pill {{ 'on' if r.active else 'off' }}">{{ "On" if r.active else "Off" }}</span></div>
- <div class="small">→ {{ r.resource_name }}</div>
- <div class="mut">{{ r.match_mode }} match · {{ "post " ~ r.media_id if r.media_id else "any post" }} · {{ r.delivered }}/{{ r.leads }} delivered</div>
+ <div class="row between"><h2>{{ r.keyword }}</h2><span><span class="pill">{{ triggers.get(r.trigger_type, r.trigger_type) }}</span><span class="pill {{ 'on' if r.active else 'off' }}">{{ "On" if r.active else "Off" }}</span></span></div>
+ {% if r.trigger_type == 'fb_comment' %}<div class="small">→ public comment reply</div>
+ <div class="mut">{{ r.match_mode }} match · {{ "post " ~ r.media_id if r.media_id else "any post" }}</div>
+ {% else %}<div class="small">→ {{ r.resource_name }}</div>
+ <div class="mut">{{ r.match_mode }} match · {{ "post " ~ r.media_id if r.media_id else "any post" }} · {{ r.delivered }}/{{ r.leads }} delivered</div>{% endif %}
  {% if r.tags %}<div>{% for t in r.tags %}<span class="pill">{{ t }}</span>{% endfor %}</div>{% endif %}
  <div class="row" style="margin-top:10px">
   <a class="btn sec" href="/admin/rules/{{ r.id }}">Edit</a>
   <form method="post" action="/admin/rules/{{ r.id }}/toggle" class="inline"><button class="sec" type="submit">{{ "Turn off" if r.active else "Turn on" }}</button></form>
-  <a class="btn sec" href="/admin/replies?pool=dm">Replies</a>
+  <a class="btn sec" href="/admin/replies?pool={{ 'fb_reply' if r.trigger_type == 'fb_comment' else 'dm' }}">Replies</a>
  </div>
 </div>
 {% else %}{% if db %}<div class="mut">No rules yet. Add one above.</div>{% endif %}{% endfor %}

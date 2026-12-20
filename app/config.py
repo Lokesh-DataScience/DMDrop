@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     # "facebook": Facebook Login via a Page (graph.facebook.com, PAGE access token, send as FB_PAGE_ID).
     meta_login_type: str = "unified"
     fb_page_id: str | None = None
+    # Facebook Page comment replies (optional): Page access token with pages_manage_engagement etc.
+    fb_page_token: SecretStr | None = None
     drain_secret: SecretStr
     run_worker_loop: bool = True
     worker_poll_seconds: float = 2.0

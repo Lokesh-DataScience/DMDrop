@@ -3,7 +3,9 @@
 Free, self-hostable comment-to-DM automation for Instagram (a lightweight ManyChat alternative).
 
 **Stack:** Python 3.11+ · FastAPI · asyncpg on Supabase Postgres (free tier) · httpx · pytest · mypy strict.
-**Status:** Milestones 1 to 5 done. Milestone 6 skipped for now (Lokesh's call); built the phone control panel instead: `docs/control-panel.md`.
+**Status (2026-12-20):** Live on Render (Singapore, free plan), code in a private GitHub repo. Milestones 1 to 5 done, phone control panel at `/admin` (`docs/control-panel.md`). Milestone 6 skipped for now.
+**Facebook Page comment replies:** `docs/facebook-comments.md`.
+**Updating:** change code, upload/push to the GitHub repo, Render redeploys. New `migrations/*.sql` go in the Supabase SQL Editor by hand.
 **Meta route in use:** Unified login (`META_LOGIN_TYPE=unified`, system-user token, graph.facebook.com v27.0). See `docs/unified-login-setup.md`.
 
 ## Layout

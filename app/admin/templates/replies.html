@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% block h1 %}Reply texts{% endblock %}
 {% block content %}
-<div class="tabs">{% for p in pools %}<a href="/admin/replies?pool={{ p }}" class="{{ 'act' if p == pool }}">{{ {'dm':'DM + button','public':'Public reply','nudge':'Follow nudge'}[p] }}</a>{% endfor %}</div>
-<p class="mut">Use {first_name} and {resource}. Texts rotate without repeats. A rule with its own texts uses only those; others use the defaults.{% if pool != 'public' %} Button labels: {{ max_label }} characters max.{% endif %}</p>
+<div class="tabs">{% for p in pools %}<a href="/admin/replies?pool={{ p }}" class="{{ 'act' if p == pool }}">{{ {'dm':'IG DM + button','public':'IG public reply','nudge':'IG follow nudge','fb_reply':'Facebook reply'}[p] }}</a>{% endfor %}</div>
+<p class="mut">Use {first_name} and {resource}. Texts rotate without repeats. A rule with its own texts uses only those; others use the defaults.{% if pool in ('dm', 'nudge') %} Button labels: {{ max_label }} characters max.{% endif %}</p>
 <details class="card"><summary>+ Add reply</summary>
 <form method="post" action="/admin/replies"><input type="hidden" name="pool" value="{{ pool }}">
 <label>For</label><select name="rule_id"><option value="">All rules (default)</option>{% for r in rules %}<option value="{{ r.id }}">Only {{ r.keyword }}</option>{% endfor %}</select>
 <label>Text</label><textarea name="body" required maxlength="900"></textarea>
-{% if pool != 'public' %}<label>Button label</label><input name="button_label" maxlength="{{ max_label }}" placeholder="{{ "I've followed" if pool == 'nudge' else 'Send it to me' }}">{% endif %}
+{% if pool in ('dm', 'nudge') %}<label>Button label</label><input name="button_label" maxlength="{{ max_label }}" placeholder="{{ "I've followed" if pool == 'nudge' else 'Send it to me' }}">{% endif %}
 <button class="full" type="submit">Add</button></form></details>
 {% for v in variants %}
 <div class="card">
@@ -17,7 +17,7 @@
  <details><summary>Edit</summary>
  <form method="post" action="/admin/replies/{{ v.id }}">
   <textarea name="body" required maxlength="900">{{ v.body }}</textarea>
-  {% if pool != 'public' %}<label>Button label</label><input name="button_label" maxlength="{{ max_label }}" value="{{ v.button_label or '' }}">{% endif %}
+  {% if pool in ('dm', 'nudge') %}<label>Button label</label><input name="button_label" maxlength="{{ max_label }}" value="{{ v.button_label or '' }}">{% endif %}
   <button class="full" type="submit">Save</button></form>
  <div class="row" style="margin-top:8px">
   <form method="post" action="/admin/replies/{{ v.id }}/toggle" class="inline"><button class="sec" type="submit">{{ "Turn off" if v.active else "Turn on" }}</button></form>

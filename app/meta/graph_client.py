@@ -95,6 +95,10 @@ class GraphClient:
         """Public reply under the comment. Returns the new comment's id."""
         return await self._post(f"{comment_id}/replies", {"message": text}, op="public_reply")
 
+    async def reply_to_fb_comment(self, comment_id: str, text: str) -> dict[str, Any]:
+        """Facebook Page: public reply under a comment (needs a Page token)."""
+        return await self._post(f"{comment_id}/comments", {"message": text}, op="fb_comment_reply")
+
     async def send_message(self, igsid: str, text: str, button: tuple[str, str] | None = None) -> dict[str, Any]:
         """Normal DM. Only valid inside the 24h window after the user's last message or tap."""
         return await self._post(f"{self._sender_id}/messages", message_body({"id": igsid}, text, button),
