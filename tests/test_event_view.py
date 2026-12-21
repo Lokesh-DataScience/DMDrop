@@ -1,0 +1,25 @@
+from app.admin.event_view import details, summary
+
+
+def test_fb_comment_summary() -> None:
+    p = {"entry_id": "99", "entry_time": 1766311200, "field": "feed",
+         "value": {"from": {"id": "1", "name": "Asha"}, "message": "info", "item": "comment",
+                   "verb": "add", "post_id": "99_5", "comment_id": "5_7", "created_time": 1766311200}}
+    rows = dict(summary("feed", p))
+    assert rows["From"] == "Asha" and rows["Comment"] == "info"
+    assert rows["Action"] == "added" and rows["Created"] == "21 Dec 03:30:00 PM IST"
+
+
+def test_ig_comment_and_message() -> None:
+    p = {"entry_id": "17", "entry_time": 1766311200, "field": "comments",
+         "value": {"id": "c1", "text": "🙌🏻", "from": {"id": "2", "username": "lk"}, "media": {"id": "m1"}}}
+    assert dict(summary("comments", p)) == {"From": "lk", "Comment": "🙌🏻", "Post ID": "m1",
+                                            "Received": "21 Dec 03:30:00 PM IST"}
+    m = {"entry_id": "17", "sender": {"id": "5"}, "timestamp": 1766311200000, "message": {"mid": "x", "text": "hi"}}
+    assert ("Time", "21 Dec 03:30:00 PM IST") in summary("message", m)
+    assert ("Message ID", "x") in details(m)
+
+
+def test_details_flatten_unknown_keys() -> None:
+    rows = details({"value": {"some_thing": {"deep": [1]}, "flag": True, "empty": []}})
+    assert ("Some thing › deep › 1", "1") in rows and ("Flag", "yes") in rows and ("Empty", "(none)") in rows

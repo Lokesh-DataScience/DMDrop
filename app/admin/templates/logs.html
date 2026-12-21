@@ -7,7 +7,12 @@
  <summary style="color:var(--fg);font-weight:400"><div class="row between"><span><b>{{ e.title }}</b> <span class="pill {{ e.platform|lower }}">{{ e.platform }}</span></span><span class="pill {{ e.status }}">{{ e.status }}</span></div>
  <div class="mut">#{{ e.id }} · {{ e.created_at|ist("%d %b %I:%M:%S %p") }} IST · tries {{ e.attempts }}</div>
  {% if e.last_error %}<div class="small" style="color:var(--bad)">{{ e.last_error[:160] }}</div>{% endif %}</summary>
- <pre>{{ e.payload_pretty }}</pre>
+ {% if e.summary %}<table class="kv">{% for k, v in e.summary %}<tr><th>{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}</table>{% endif %}
+ {% if e.last_error %}<div class="small" style="color:var(--bad);margin-top:8px"><b>Error:</b> {{ e.last_error }}</div>{% endif %}
+ <details class="more"><summary>All details</summary>
+  <table class="kv">{% for k, v in e.details %}<tr><th>{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}</table>
+  <details class="more"><summary>Raw data (for debugging)</summary><pre>{{ e.payload_pretty }}</pre></details>
+ </details>
  {% if e.status == 'failed' %}<form method="post" action="/admin/events/{{ e.id }}/retry"><button class="sec full" type="submit">Retry</button></form>{% endif %}
 </details>
 {% else %}{% if db %}<div class="mut">No events.</div>{% endif %}{% endfor %}

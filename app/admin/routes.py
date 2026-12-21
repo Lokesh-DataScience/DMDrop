@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, Form, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
 
+from app.admin import event_view
 from app.admin.auth import (
     COOKIE,
     MIN_PASSWORD_LEN,
@@ -169,8 +170,10 @@ async def dashboard(request: Request, _: Guard) -> Response:
           (select count(*) from events where status = 'failed') as failed,
           (select count(*) from rules where active) as active_rules,
           (select max(created_at) from events) as last_event""")
-    events = await pool.fetch("""select id, type, status, attempts, last_error, created_at from events
+    rows = await pool.fetch("""select id, type, payload, status, attempts, last_error, created_at from events
                                  order by id desc limit 8""")
+    events = [{**dict(r), "title": _event_title(r["type"], _fields(r["payload"])),
+               "platform": "Facebook" if r["type"] == "feed" else "Instagram"} for r in rows]
     return await render(request, "dashboard.html", stats=stats, events=events)
 
 
@@ -542,6 +545,8 @@ async def logs_page(request: Request, _: Guard) -> Response:
         payload = _fields(r["payload"])
         events.append({**dict(r), "title": _event_title(r["type"], payload),
                        "platform": "Facebook" if r["type"] == "feed" else "Instagram",
+                       "summary": event_view.summary(r["type"], payload),
+                       "details": event_view.details(payload),
                        "payload_pretty": json.dumps(payload, indent=2, ensure_ascii=False)})
     return await render(request, "logs.html", events=events, status=status)
 

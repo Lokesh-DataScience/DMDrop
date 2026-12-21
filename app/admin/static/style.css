@@ -43,3 +43,6 @@ nav.tabbar a{flex:1;text-align:center;color:var(--mut);font-size:12px;padding:4p
 nav.tabbar a svg{display:block;margin:0 auto 2px;width:24px;height:24px}
 nav.tabbar a.act{color:var(--acc)}
 table{width:100%;border-collapse:collapse;font-size:14px}td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+
+.kv{margin-top:8px}.kv th{text-align:left;font-weight:400;color:var(--mut);padding:6px 8px 6px 0;border-bottom:1px solid var(--line);vertical-align:top;width:38%;font-size:13px}.kv td{word-break:break-word}
+details.more{margin-top:10px}details.more>summary{font-size:13px;color:var(--mut);cursor:pointer}
