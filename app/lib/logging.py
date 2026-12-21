@@ -2,7 +2,10 @@
 import json
 import logging
 import sys
+from datetime import datetime
 from typing import Any
+
+from app.lib.timefmt import IST
 
 _SENSITIVE = ("token", "secret", "key", "password", "authorization")
 
@@ -21,7 +24,8 @@ def redact(data: dict[str, Any]) -> dict[str, Any]:
 
 class _JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
-        payload: dict[str, Any] = {"level": record.levelname, "logger": record.name, "msg": record.getMessage()}
+        payload: dict[str, Any] = {"time": datetime.fromtimestamp(record.created, IST).strftime("%Y-%m-%d %H:%M:%S IST"),
+                                   "level": record.levelname, "logger": record.name, "msg": record.getMessage()}
         extra = getattr(record, "fields", None)
         if isinstance(extra, dict):
             payload.update(redact(extra))

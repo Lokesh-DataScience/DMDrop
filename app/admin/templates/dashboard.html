@@ -23,10 +23,10 @@
  {% for e in events %}
  <div class="row between small" style="padding:6px 0;border-bottom:1px solid var(--line)">
   <span>{{ e.type }}</span><span class="pill {{ e.status }}">{{ e.status }}</span>
-  <span class="mut">{{ e.created_at.strftime("%d %b %H:%M") }} UTC</span>
+  <span class="mut">{{ e.created_at|ist }} IST</span>
  </div>
  {% else %}<div class="mut">No events yet.</div>{% endfor %}
- {% if stats.last_event %}<div class="mut" style="margin-top:6px">Last webhook: {{ stats.last_event.strftime("%d %b %H:%M") }} UTC · pending: {{ stats.pending }}</div>{% endif %}
+ {% if stats.last_event %}<div class="mut" style="margin-top:6px">Last webhook: {{ stats.last_event|ist }} IST · pending: {{ stats.pending }}</div>{% endif %}
 </div>
 {% endif %}
 {% endif %}

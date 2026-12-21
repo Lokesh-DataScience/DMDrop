@@ -5,7 +5,7 @@
 {% for e in events %}
 <details class="card">
  <summary style="color:var(--fg);font-weight:400"><div class="row between"><b>{{ e.type }}</b><span class="pill {{ e.status }}">{{ e.status }}</span></div>
- <div class="mut">#{{ e.id }} · {{ e.created_at.strftime("%d %b %H:%M:%S") }} UTC · tries {{ e.attempts }}</div>
+ <div class="mut">#{{ e.id }} · {{ e.created_at|ist("%d %b %H:%M:%S") }} IST · tries {{ e.attempts }}</div>
  {% if e.last_error %}<div class="small" style="color:var(--bad)">{{ e.last_error[:160] }}</div>{% endif %}</summary>
  <pre>{{ e.payload_pretty }}</pre>
  {% if e.status == 'failed' %}<form method="post" action="/admin/events/{{ e.id }}/retry"><button class="sec full" type="submit">Retry</button></form>{% endif %}

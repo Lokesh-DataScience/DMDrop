@@ -3,8 +3,8 @@
 {% block head_action %}<a href="/admin/contacts" class="small">Back</a>{% endblock %}
 {% block content %}
 <div class="card">
- <div class="mut">{{ c.first_name or "" }} · ID {{ c.igsid }} · since {{ c.created_at.strftime("%d %b %Y") }}</div>
- <div class="mut">Follows you: {{ {True:"yes", False:"no"}.get(c.is_following, "unknown") }} · Last message or tap: {{ c.last_user_msg_at.strftime("%d %b %H:%M") ~ " UTC" if c.last_user_msg_at else "never" }}</div>
+ <div class="mut">{{ c.first_name or "" }} · ID {{ c.igsid }} · since {{ c.created_at|ist("%d %b %Y") }}</div>
+ <div class="mut">Follows you: {{ {True:"yes", False:"no"}.get(c.is_following, "unknown") }} · Last message or tap: {{ c.last_user_msg_at|ist ~ " IST" if c.last_user_msg_at else "never" }}</div>
 </div>
 <div class="card"><h2>Tags</h2>
  <div>{% for t in c.tags %}<form method="post" action="/admin/contacts/{{ c.id }}/tags" class="inline"><input type="hidden" name="remove" value="{{ t }}"><button class="pill {{ t }}" style="min-height:0;padding:4px 10px;font-weight:400" type="submit" title="Remove">{{ t }} ✕</button></form>{% else %}<span class="mut">No tags</span>{% endfor %}</div>
@@ -18,11 +18,11 @@
 </div>
 <div class="card"><h2>Leads</h2>
  {% for l in leads %}<div class="row between small" style="padding:4px 0"><span>{{ l.keyword }} → {{ l.resource_name }}</span><span class="pill {{ l.status }}">{{ l.status }}</span></div>
- <div class="mut">nudges {{ l.nudge_count }}{{ " · delivered " ~ l.delivered_at.strftime("%d %b %H:%M") if l.delivered_at }}</div>
+ <div class="mut">nudges {{ l.nudge_count }}{{ " · delivered " ~ l.delivered_at|ist if l.delivered_at }}</div>
  {% else %}<span class="mut">No leads</span>{% endfor %}
 </div>
 <div class="card"><h2>Conversation</h2>
- {% for m in messages|reverse %}<div class="msg {{ m.direction }}"><div class="mut">{{ m.kind }} · {{ m.sent_at.strftime("%d %b %H:%M") }}</div>{{ m.body or "" }}</div>
+ {% for m in messages|reverse %}<div class="msg {{ m.direction }}"><div class="mut">{{ m.kind }} · {{ m.sent_at|ist }}</div>{{ m.body or "" }}</div>
  {% else %}<span class="mut">Nothing yet</span>{% endfor %}
 </div>
 <details class="card"><summary>Reset or delete…</summary>

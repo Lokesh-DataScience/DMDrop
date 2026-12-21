@@ -148,3 +148,12 @@ def test_full_panel_flow(monkeypatch: pytest.MonkeyPatch) -> None:
             assert "deleted" in str(c.post(f"/admin/rules/{rule_id}/delete").url)
     finally:
         app.dependency_overrides.clear()
+
+
+def test_ist_formatting() -> None:
+    from datetime import UTC, datetime
+
+    from app.lib.timefmt import fmt_ist
+    assert fmt_ist(datetime(2026, 12, 21, 5, 3, tzinfo=UTC)) == "21 Dec 10:33"
+    assert fmt_ist(datetime(2026, 12, 21, 20, 0, tzinfo=UTC), "%d %b %H:%M") == "22 Dec 01:30"  # crosses midnight
+    assert fmt_ist(None) == ""

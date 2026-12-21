@@ -6,7 +6,6 @@ import logging
 import random
 import time
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from typing import Any
 
 import asyncpg
@@ -17,6 +16,7 @@ from app.db.messages import log_message
 from app.db.rules import active_rules
 from app.db.variants import next_variant
 from app.lib.logging import log
+from app.lib.timefmt import now_ist
 from app.meta.errors import GraphError, PermanentError
 from app.meta.graph_client import Messenger
 from app.rules.matcher import Rule, match_rule
@@ -120,7 +120,7 @@ async def handle_comment(pool: asyncpg.Pool, messenger: Messenger, account_id: s
     contact_id = await upsert_contact(pool, account_id, c.from_id, c.username)
     await log_message(pool, contact_id, "in", "comment", c.text)
     await update_tags(pool, contact_id, ["commented", *rule.tags])
-    now_iso = datetime.now(UTC).isoformat(timespec="seconds")
+    now_iso = now_ist().isoformat(timespec="seconds")  # stored with +05:30
     await merge_fields(
         pool, contact_id,
         {"last_keyword": rule.keyword, "last_media_id": c.media_id, "last_comment_at": now_iso},

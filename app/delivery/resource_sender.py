@@ -11,6 +11,7 @@ from app.db.messages import log_message
 from app.db.variants import next_variant
 from app.gate.follow_gate import MAX_NUDGES, check_follow
 from app.lib.logging import log
+from app.lib.timefmt import now_ist
 from app.meta.graph_client import Messenger
 from app.rules.matcher import Rule
 from app.variants.render import render_button, render_text
@@ -53,7 +54,7 @@ async def request_resource(pool: asyncpg.Pool, messenger: Messenger, account_id:
         await leads.mark_delivered(pool, lead.id)
         await contacts.update_tags(pool, who.contact_id, ["delivered"], ["awaiting_follow", "no_follow"])
         await contacts.merge_fields(pool, who.contact_id, {
-            "last_resource": rule.resource_name, "last_delivered_at": datetime.now(UTC).isoformat(timespec="seconds")})
+            "last_resource": rule.resource_name, "last_delivered_at": now_ist().isoformat(timespec="seconds")})
         log(logger, "resource delivered", contact_id=who.contact_id, rule_id=rule.id)
         return "delivered"
 

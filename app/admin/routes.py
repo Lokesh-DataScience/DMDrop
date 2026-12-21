@@ -25,10 +25,12 @@ from app.admin.auth import (
 )
 from app.config import Settings, get_settings
 from app.db.settings import is_paused, set_setting
+from app.lib.timefmt import fmt_ist, to_ist
 from app.variants.render import BUTTON_MAX_CHARS, TEXT_MAX_BYTES
 
 HERE = Path(__file__).parent
 templates = Jinja2Templates(directory=str(HERE / "templates"))
+templates.env.filters["ist"] = fmt_ist
 router = APIRouter(prefix="/admin", include_in_schema=False)
 limiter = LoginLimiter()
 POOLS = ("dm", "public", "nudge", "fb_reply")
@@ -436,11 +438,12 @@ async def contacts_csv(request: Request, _: Guard) -> Response:
     keys = sorted({k for r in rows for k in _fields(r["fields"])})
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["username", "igsid", "first_name", "tags", "is_following", "created_at", *keys])
+    w.writerow(["username", "igsid", "first_name", "tags", "is_following", "created_at_ist", *keys])
     for r in rows:
         f = _fields(r["fields"])
         w.writerow([r["username"], r["igsid"], r["first_name"], " ".join(r["tags"]), r["is_following"],
-                    r["created_at"].isoformat(), *[f.get(k, "") for k in keys]])
+                    to_ist(r["created_at"]).isoformat(timespec="seconds"),  # type: ignore[union-attr]
+                    *[f.get(k, "") for k in keys]])
     return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv",
                              headers={"Content-Disposition": "attachment; filename=contacts.csv"})
 

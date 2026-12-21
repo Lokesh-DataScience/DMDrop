@@ -11,7 +11,7 @@
 <div class="card list">
 {% for c in contacts %}
 <a class="item" href="/admin/contacts/{{ c.id }}">
- <div class="row between"><b>{{ "@" ~ c.username if c.username else c.igsid }}</b><span class="mut">{{ c.created_at.strftime("%d %b") }}</span></div>
+ <div class="row between"><b>{{ "@" ~ c.username if c.username else c.igsid }}</b><span class="mut">{{ c.created_at|ist("%d %b") }}</span></div>
  <div>{% for t in c.tags %}<span class="pill {{ t }}">{{ t }}</span>{% endfor %}</div>
 </a>
 {% else %}<div class="mut">No contacts match.</div>{% endfor %}
