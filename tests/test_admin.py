@@ -139,7 +139,16 @@ def test_full_panel_flow(monkeypatch: pytest.MonkeyPatch) -> None:
             c.post(f"/admin/contacts/{cid}/delete")
             assert "@asha" not in c.get("/admin/contacts").text
             assert c.get("/admin/logs").status_code == 200
-            assert c.get("/admin/logs?platform=facebook&status=ignored").status_code == 200
+            async def add_reaction() -> None:
+                conn = await asyncpg.connect(DB)
+                await conn.execute("""insert into events (external_id, type, payload, status) values
+                    ('feed:r1', 'feed', '{"value": {"item": "reaction", "verb": "add"}}', 'ignored'),
+                    ('feed:c1', 'feed', '{"value": {"item": "comment", "verb": "add"}}', 'ignored')""")
+                await conn.close()
+            asyncio.run(add_reaction())
+            fb_logs = c.get("/admin/logs?platform=facebook&status=ignored").text
+            assert "<b>comment</b>" in fb_logs and "reaction" not in fb_logs
+            assert "reaction" not in c.get("/admin").text
             # facebook rule needs only a keyword
             r = c.post("/admin/rules", data={"keyword": "THANKS", "trigger_type": "fb_comment"})
             assert "added" in str(r.url)

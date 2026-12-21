@@ -37,6 +37,8 @@ limiter = LoginLimiter()
 POOLS = ("dm", "public", "nudge", "fb_reply")
 TRIGGERS = {"comment": "Instagram", "fb_comment": "Facebook"}
 PLATFORMS = {"instagram": "comment", "facebook": "fb_comment"}  # Rules tab: ?platform=
+# Facebook Page likes/reactions arrive on the feed webhook too; they are noise in the panel (feed = Facebook Page).
+NO_REACTIONS = "coalesce(payload->'value'->>'item', '') <> 'reaction'"
 MATCH_MODES = ("word", "contains", "exact")
 PAGE = 30
 
@@ -171,8 +173,8 @@ async def dashboard(request: Request, _: Guard) -> Response:
           (select count(*) from events where status = 'failed') as failed,
           (select count(*) from rules where active) as active_rules,
           (select max(created_at) from events) as last_event""")
-    rows = await pool.fetch("""select id, type, payload, status, attempts, last_error, created_at from events
-                                 order by id desc limit 12""")
+    rows = await pool.fetch(f"""select id, type, payload, status, attempts, last_error, created_at from events
+                                  where {NO_REACTIONS} order by id desc limit 12""")
     events = [{**dict(r), "payload": (pl := _fields(r["payload"])), "title": _event_title(r["type"], pl),
                "own": event_view.own_activity(r["type"], pl),
                "platform": "Facebook" if r["type"] == "feed" else "Instagram"} for r in rows]
@@ -563,7 +565,7 @@ async def logs_page(request: Request, _: Guard) -> Response:
     platform = platform if platform in PLATFORMS else "instagram"
     rows: list[asyncpg.Record] = []
     if pool:
-        where = "type = 'feed'" if platform == "facebook" else "type <> 'feed'"  # feed = Facebook Page
+        where = f"type = 'feed' and {NO_REACTIONS}" if platform == "facebook" else "type <> 'feed'"
         if status in ("pending", "processing", "done", "failed", "ignored"):
             rows = await pool.fetch(f"select * from events where {where} and status = $1 order by id desc limit 60",
                                     status)
