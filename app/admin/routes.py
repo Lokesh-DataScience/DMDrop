@@ -172,10 +172,11 @@ async def dashboard(request: Request, _: Guard) -> Response:
           (select count(*) from rules where active) as active_rules,
           (select max(created_at) from events) as last_event""")
     rows = await pool.fetch("""select id, type, payload, status, attempts, last_error, created_at from events
-                                 order by id desc limit 8""")
-    events = [{**dict(r), "title": _event_title(r["type"], _fields(r["payload"])),
-               "own": event_view.own_activity(r["type"], _fields(r["payload"])),
+                                 order by id desc limit 12""")
+    events = [{**dict(r), "payload": (pl := _fields(r["payload"])), "title": _event_title(r["type"], pl),
+               "own": event_view.own_activity(r["type"], pl),
                "platform": "Facebook" if r["type"] == "feed" else "Instagram"} for r in rows]
+    events = (await _with_replies(pool, events))[:8]
     return await render(request, "dashboard.html", stats=stats, events=events)
 
 
@@ -539,6 +540,14 @@ async def contact_delete(request: Request, _: Guard, cid: str) -> Response:
 
 # ---------- logs ----------
 
+async def _with_replies(pool: asyncpg.Pool | None, events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Fold our reply into the user's comment entry, so one comment = one log entry."""
+    keys = [k for e in events if (k := event_view.comment_key(e["type"], e["payload"]))]
+    rows = await pool.fetch("select comment_id, replied_at, public_reply_id from comment_replies "
+                            "where comment_id = any($1::text[])", keys) if keys and pool else []
+    return event_view.merge_replies(events, {r["comment_id"]: dict(r) for r in rows})
+
+
 def _event_title(etype: str, payload: dict[str, Any]) -> str:
     """Heading for a log card: the item (comment, reaction, post...) when Meta sends one, else the field."""
     value = payload.get("value")
@@ -564,12 +573,13 @@ async def logs_page(request: Request, _: Guard) -> Response:
     events = []
     for r in rows:
         payload = _fields(r["payload"])
-        events.append({**dict(r), "title": _event_title(r["type"], payload),
+        events.append({**dict(r), "payload": payload, "title": _event_title(r["type"], payload),
                        "own": event_view.own_activity(r["type"], payload),
                        "platform": "Facebook" if r["type"] == "feed" else "Instagram",
                        "summary": event_view.summary(r["type"], payload),
                        "details": event_view.details(payload),
                        "payload_pretty": json.dumps(payload, indent=2, ensure_ascii=False)})
+    events = await _with_replies(pool, events)
     return await render(request, "logs.html", events=events, status=status, platform=platform)
 
 

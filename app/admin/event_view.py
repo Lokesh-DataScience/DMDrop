@@ -113,3 +113,59 @@ def own_activity(etype: str, payload: dict[str, Any]) -> str | None:
     if item == "reaction":
         return "Your Page reacted"
     return f"Your Page: {item or etype}"
+
+
+def comment_key(etype: str, payload: dict[str, Any]) -> str | None:
+    """The id of the comment this event is about (a user's comment, or our own reply)."""
+    value = payload.get("value")
+    if not isinstance(value, dict):
+        return None
+    if etype == "comments":
+        return str(value["id"]) if value.get("id") else None
+    if etype == "feed" and value.get("item") == "comment" and value.get("comment_id"):
+        return str(value["comment_id"])
+    return None
+
+
+def reply_parent(etype: str, payload: dict[str, Any]) -> str | None:
+    """For our own reply comment: the user comment it answers."""
+    value = payload.get("value")
+    if not isinstance(value, dict) or own_activity(etype, payload) != "Comment reply sent":
+        return None
+    parent = value.get("parent_id")
+    if not parent and isinstance(value.get("parent"), dict):
+        parent = value["parent"].get("id")
+    return str(parent) if parent else None
+
+
+def reply_text(payload: dict[str, Any]) -> str:
+    value = payload.get("value") or {}
+    return str(value.get("message") or value.get("text") or "")
+
+
+def merge_replies(events: list[dict[str, Any]], replies: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """One entry per conversation: a user's comment carries our reply ("reply" key), and the echo of our
+    reply is dropped. `events` need type, payload (dict), own; `replies` maps comment_id to the
+    comment_replies row (replied_at, public_reply_id)."""
+    ours = {r["public_reply_id"] for r in replies.values() if r.get("public_reply_id")}
+    echoes: dict[str, dict[str, Any]] = {}
+    for e in events:
+        parent = reply_parent(e["type"], e["payload"])
+        if parent:
+            echoes.setdefault(parent, e)
+    used: set[int] = set()
+    out: list[dict[str, Any]] = []
+    for e in events:
+        key = None if e.get("own") else comment_key(e["type"], e["payload"])
+        if key and (key in replies or key in echoes):
+            echo = echoes.get(key)
+            row = replies.get(key) or {}
+            if echo is not None:
+                used.add(id(echo))
+            e["reply"] = {"text": reply_text(echo["payload"]) if echo else "",
+                          "at": row.get("replied_at") or (echo["created_at"] if echo else None),
+                          "dm": e["type"] == "comments" and key in replies,
+                          "public": bool(row.get("public_reply_id")) or echo is not None}
+        out.append(e)
+    return [e for e in out if id(e) not in used and not (
+        e.get("own") == "Comment reply sent" and comment_key(e["type"], e["payload"]) in ours)]

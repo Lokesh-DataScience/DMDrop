@@ -22,7 +22,7 @@
 <div class="card"><div class="row between"><h2>Recent activity</h2><a class="small" href="/admin/logs">All logs</a></div>
  {% for e in events %}
  <div class="row between small" style="padding:6px 0;border-bottom:1px solid var(--line)">
-  {% if e.own %}<span><span class="tick">✓</span> {{ e.own }} <span class="pill {{ e.platform|lower }}">{{ e.platform }}</span></span>{% else %}<span>{{ e.title }} <span class="pill {{ e.platform|lower }}">{{ e.platform }}</span></span><span class="pill {{ e.status }}">{{ e.status }}</span>{% endif %}
+  {% if e.own %}<span><span class="tick">✓</span> {{ e.own }} <span class="pill {{ e.platform|lower }}">{{ e.platform }}</span></span>{% else %}<span>{{ e.title }} <span class="pill {{ e.platform|lower }}">{{ e.platform }}</span>{% if e.reply %} <span class="replied">✓ replied</span>{% endif %}</span><span class="pill {{ e.status }}">{{ e.status }}</span>{% endif %}
   <span class="mut">{{ e.created_at|ist }} IST</span>
  </div>
  {% else %}<div class="mut">No events yet.</div>{% endfor %}

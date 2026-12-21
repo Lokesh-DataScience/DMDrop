@@ -1,4 +1,4 @@
-from app.admin.event_view import details, own_activity, summary
+from app.admin.event_view import details, merge_replies, own_activity, summary
 
 
 def test_fb_comment_summary() -> None:
@@ -34,3 +34,33 @@ def test_own_activity() -> None:
     assert own_activity("comments", {"entry_id": "17", "value": {"from": {"id": "17"}}}) == "Comment reply sent"
     assert own_activity("message", {"message": {"is_echo": True}}) == "DM sent"
     assert own_activity("message", {"message": {"text": "hi"}}) is None
+
+
+def _ev(etype: str, payload: dict, own: str | None = None) -> dict:
+    return {"type": etype, "payload": payload, "own": own or own_activity(etype, payload), "created_at": None}
+
+
+def test_fb_reply_folds_into_user_comment() -> None:
+    user = _ev("feed", {"entry_id": "99", "value": {"from": {"id": "5"}, "item": "comment", "verb": "add",
+                                                    "comment_id": "1_7", "message": "JOB"}})
+    echo = _ev("feed", {"entry_id": "99", "value": {"from": {"id": "99"}, "item": "comment", "verb": "add",
+                                                    "comment_id": "1_8", "parent_id": "1_7", "message": "Check DM"}})
+    out = merge_replies([echo, user], {"1_7": {"replied_at": "t", "public_reply_id": "1_8"}})
+    assert out == [user] and user["reply"]["text"] == "Check DM" and user["reply"]["public"]
+
+
+def test_reply_echo_dropped_when_comment_is_off_page() -> None:
+    echo = _ev("feed", {"entry_id": "99", "value": {"from": {"id": "99"}, "item": "comment", "verb": "add",
+                                                    "comment_id": "1_8", "parent_id": "1_7"}})
+    assert merge_replies([echo], {"x": {"public_reply_id": "1_8"}}) == []
+    manual = _ev("feed", {"entry_id": "99", "value": {"from": {"id": "99"}, "item": "comment", "verb": "add",
+                                                      "comment_id": "1_9"}})
+    assert merge_replies([manual], {}) == [manual]  # a comment you typed yourself stays as one line
+
+
+def test_ig_comment_shows_dm_and_reply() -> None:
+    user = _ev("comments", {"entry_id": "17", "value": {"id": "c1", "from": {"id": "2"}, "text": "GUIDE"}})
+    echo = _ev("comments", {"entry_id": "17", "value": {"id": "c2", "from": {"id": "17"}, "parent_id": "c1",
+                                                        "text": "Sent!"}})
+    out = merge_replies([echo, user], {"c1": {"replied_at": "t", "public_reply_id": "c2"}})
+    assert out == [user] and user["reply"]["dm"] and user["reply"]["text"] == "Sent!"
