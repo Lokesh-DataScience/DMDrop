@@ -1,13 +1,11 @@
-{% set fb = (r.trigger_type == 'fb_comment') if r else False %}
-{% if not r %}
-<label>Platform</label>
-<select name="trigger_type"><option value="comment">Instagram: comment → DM with link (follow gate)</option><option value="fb_comment">Facebook Page: comment → public reply</option></select>
-{% else %}<div class="mut">{{ "Facebook Page: comment → public reply" if fb else "Instagram: comment → DM with link" }}</div>{% endif %}
+{% set fb = (r.trigger_type == 'fb_comment') if r else (trigger == 'fb_comment') %}
+{% if not r %}<input type="hidden" name="trigger_type" value="{{ trigger }}">{% endif %}
+<div class="mut">{{ "Facebook Page: comment → public reply" if fb else "Instagram: comment → DM with link (follow gate)" }}</div>
 <label>Keyword: a word, an emoji like 🙌 (any skin tone), or {any_emoji} for any emoji-only comment</label><input name="keyword" value="{{ r.keyword if r else '' }}" required placeholder="GUIDE or 🙌">
 <label>Match</label>
 <select name="match_mode">{% for m in modes %}<option value="{{ m }}" {{ 'selected' if r and r.match_mode == m }}>{{ {'word':'Word (guide ≠ guidebook)','contains':'Contains anywhere','exact':'Whole comment only'}[m] }}</option>{% endfor %}</select>
-<label>Resource name (fills {resource}){{ " · optional for Facebook" if not r or fb }}</label><input name="resource_name" value="{{ r.resource_name if r else '' }}" placeholder="the free guide">
-<label>Resource link (Instagram: sent only to followers){{ " · not used for Facebook" if not r or fb }}</label><input name="resource_url" type="url" value="{{ r.resource_url if r else '' }}" placeholder="https://">
+<label>Resource name (fills {resource}){{ " · optional" if fb }}</label><input name="resource_name" value="{{ r.resource_name if r else '' }}" placeholder="the free guide">
+<label>Resource link{{ " · optional, not sent on Facebook" if fb else " (sent only to followers)" }}</label><input name="resource_url" type="url" value="{{ r.resource_url if r else '' }}" placeholder="https://">
 <label>Only on this post ID (optional)</label><input name="media_id" value="{{ (r.media_id or '') if r else '' }}" placeholder="any post">
-<label>Tags for commenters (Instagram only, optional)</label><input name="tags" value="{{ r.tags|join(' ') if r else '' }}" placeholder="guide lead-magnet">
+{% if not fb %}<label>Tags for commenters (optional)</label><input name="tags" value="{{ r.tags|join(' ') if r else '' }}" placeholder="guide lead-magnet">{% endif %}
 <label>Priority (higher wins when several match)</label><input name="priority" type="number" value="{{ r.priority if r else 0 }}">

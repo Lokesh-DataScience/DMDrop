@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block h1 %}Edit rule{% endblock %}
-{% block head_action %}<a href="/admin/rules" class="small">Back</a>{% endblock %}
+{% block head_action %}<a href="/admin/rules?platform={{ 'facebook' if rule.trigger_type == 'fb_comment' else 'instagram' }}" class="small">Back</a>{% endblock %}
 {% block content %}
 <form method="post" action="/admin/rules/{{ rule.id }}" class="card">{% with r = rule %}{% include "_rule_fields.html" %}{% endwith %}
 <button class="full" type="submit">Save</button></form>

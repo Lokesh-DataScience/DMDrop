@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% block h1 %}Rules{% endblock %}
 {% block content %}
-<details class="card" {{ 'open' if not rules }}><summary>+ Add rule</summary>
+<div class="tabs">{% for p, label in [("instagram", "Instagram"), ("facebook", "Facebook")] %}<a href="/admin/rules?platform={{ p }}" class="{{ 'act' if p == platform }}">{{ label }}{% if db %} · {{ counts[p] }}{% endif %}</a>{% endfor %}</div>
+<details class="card" {{ 'open' if not rules }}><summary>+ Add {{ "Facebook" if platform == 'facebook' else "Instagram" }} rule</summary>
 <form method="post" action="/admin/rules">{% with r = None %}{% include "_rule_fields.html" %}{% endwith %}
 <button class="full" type="submit">Add rule</button></form></details>
 {% for r in rules %}
 <div class="card">
- <div class="row between"><h2>{{ r.keyword }}</h2><span><span class="pill">{{ triggers.get(r.trigger_type, r.trigger_type) }}</span><span class="pill {{ 'on' if r.active else 'off' }}">{{ "On" if r.active else "Off" }}</span></span></div>
+ <div class="row between"><h2>{{ r.keyword }}</h2><span><span class="pill {{ 'on' if r.active else 'off' }}">{{ "On" if r.active else "Off" }}</span></span></div>
  {% if r.trigger_type == 'fb_comment' %}<div class="small">→ public comment reply</div>
  <div class="mut">{{ r.match_mode }} match · {{ "post " ~ r.media_id if r.media_id else "any post" }}</div>
  {% else %}<div class="small">→ {{ r.resource_name }}</div>
@@ -18,5 +19,5 @@
   <a class="btn sec" href="/admin/replies?pool={{ 'fb_reply' if r.trigger_type == 'fb_comment' else 'dm' }}">Replies</a>
  </div>
 </div>
-{% else %}{% if db %}<div class="mut">No rules yet. Add one above.</div>{% endif %}{% endfor %}
+{% else %}{% if db %}<div class="mut">No {{ "Facebook" if platform == 'facebook' else "Instagram" }} rules yet. Add one above.</div>{% endif %}{% endfor %}
 {% endblock %}

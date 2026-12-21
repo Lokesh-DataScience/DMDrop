@@ -36,6 +36,7 @@ router = APIRouter(prefix="/admin", include_in_schema=False)
 limiter = LoginLimiter()
 POOLS = ("dm", "public", "nudge", "fb_reply")
 TRIGGERS = {"comment": "Instagram", "fb_comment": "Facebook"}
+PLATFORMS = {"instagram": "comment", "facebook": "fb_comment"}  # Rules tab: ?platform=
 MATCH_MODES = ("word", "contains", "exact")
 PAGE = 30
 
@@ -188,14 +189,24 @@ async def pause(request: Request, _: Guard, value: Annotated[str, Form()]) -> Re
 
 # ---------- rules ----------
 
+def _rules_url(trigger: str | None) -> str:
+    """The Rules tab for a rule's platform, so you land back where you were."""
+    return "/admin/rules?platform=facebook" if trigger == "fb_comment" else "/admin/rules?platform=instagram"
+
+
 @router.get("/rules")
 async def rules_page(request: Request, _: Guard) -> Response:
     pool, acct = _pool(request), _account(request)
+    platform = request.query_params.get("platform", "instagram")
+    platform = platform if platform in PLATFORMS else "instagram"
     rows = await pool.fetch("""
         select r.*, (select count(*) from leads l where l.rule_id = r.id) as leads,
                (select count(*) from leads l where l.rule_id = r.id and l.status = 'delivered') as delivered
         from rules r where account_id = $1 order by active desc, created_at desc""", acct) if pool else []
-    return await render(request, "rules.html", rules=rows, modes=MATCH_MODES, triggers=TRIGGERS)
+    counts = {p: sum(1 for r in rows if r["trigger_type"] == t) for p, t in PLATFORMS.items()}
+    trigger = PLATFORMS[platform]
+    return await render(request, "rules.html", rules=[r for r in rows if r["trigger_type"] == trigger],
+                        platform=platform, trigger=trigger, counts=counts, modes=MATCH_MODES, triggers=TRIGGERS)
 
 
 def _rule_form(keyword: str, resource_name: str, resource_url: str, match_mode: str,
@@ -226,16 +237,16 @@ async def rule_create(
 ) -> Response:
     pool, acct = _pool(request), _account(request)
     if pool is None:
-        return back("/admin/rules", err="Database not connected.")
+        return back(_rules_url(trigger_type), err="Database not connected.")
     if problem := _rule_form(keyword, resource_name, resource_url, match_mode, trigger_type):
-        return back("/admin/rules", err=problem)
+        return back(_rules_url(trigger_type), err=problem)
     await pool.execute(
         """insert into rules (account_id, trigger_type, keyword, match_mode, media_id, resource_name,
                               resource_url, tags, priority)
            values ($1, $9, $2, $3, $4, $5, $6, $7, $8)""",
         acct, keyword.strip(), match_mode, media_id.strip() or None, resource_name.strip(), resource_url.strip(),
         _tags(tags), priority, trigger_type)
-    return back("/admin/rules", msg=f"Rule {keyword.strip()} added.")
+    return back(_rules_url(trigger_type), msg=f"Rule {keyword.strip()} added.")
 
 
 @router.get("/rules/{rule_id}")
@@ -273,32 +284,36 @@ async def rule_update(
         """update rules set keyword = $3, match_mode = $4, media_id = $5, resource_name = $6, resource_url = $7,
                             tags = $8, priority = $9 where account_id = $1 and id = $2::uuid""",
         acct, rule_id, keyword.strip(), match_mode, media_id.strip() or None, resource_name.strip(),
-        resource_url.strip(), _tags(tags), priority)
-    return back("/admin/rules", msg="Rule saved.")
+        resource_url.strip(), list(existing["tags"] or []) if existing["trigger_type"] == "fb_comment" else _tags(tags),
+        priority)
+    return back(_rules_url(existing["trigger_type"]), msg="Rule saved.")
 
 
 @router.post("/rules/{rule_id}/toggle")
 async def rule_toggle(request: Request, _: Guard, rule_id: str) -> Response:
     pool, acct = _pool(request), _account(request)
-    if await _get_rule(pool, acct, rule_id) is None or pool is None:
+    rule = await _get_rule(pool, acct, rule_id)
+    if rule is None or pool is None:
         return back("/admin/rules", err="Rule not found.")
     on = await pool.fetchval("update rules set active = not active where account_id = $1 and id = $2::uuid "
                              "returning active", acct, rule_id)
-    return back("/admin/rules", msg="Rule turned on." if on else "Rule turned off.")
+    return back(_rules_url(rule["trigger_type"]), msg="Rule turned on." if on else "Rule turned off.")
 
 
 @router.post("/rules/{rule_id}/delete")
 async def rule_delete(request: Request, _: Guard, rule_id: str) -> Response:
     pool, acct = _pool(request), _account(request)
-    if await _get_rule(pool, acct, rule_id) is None or pool is None:
+    rule = await _get_rule(pool, acct, rule_id)
+    if rule is None or pool is None:
         return back("/admin/rules", err="Rule not found.")
     n = await pool.fetchval("select count(*) from leads where rule_id = $1::uuid", rule_id)
     if n:
-        return back("/admin/rules", err=f"This rule has {n} lead(s), so it can't be deleted. Turn it off instead.")
+        return back(f"/admin/rules/{rule_id}",
+                    err=f"This rule has {n} lead(s), so it can't be deleted. Turn it off instead.")
     async with pool.acquire() as conn, conn.transaction():
         await conn.execute("update comment_replies set rule_id = null where rule_id = $1::uuid", rule_id)
         await conn.execute("delete from rules where account_id = $1 and id = $2::uuid", acct, rule_id)
-    return back("/admin/rules", msg="Rule deleted.")
+    return back(_rules_url(rule["trigger_type"]), msg="Rule deleted.")
 
 
 # ---------- reply texts ----------
