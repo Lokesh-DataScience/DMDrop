@@ -167,5 +167,36 @@ def merge_replies(events: list[dict[str, Any]], replies: dict[str, dict[str, Any
                           "dm": e["type"] == "comments" and key in replies,
                           "public": bool(row.get("public_reply_id")) or echo is not None}
         out.append(e)
-    return [e for e in out if id(e) not in used and not (
+    out = [e for e in out if id(e) not in used and not (
         e.get("own") == "Comment reply sent" and comment_key(e["type"], e["payload"]) in ours)]
+    return _fold_dms(out)
+
+
+def _user_of(etype: str, payload: dict[str, Any]) -> str | None:
+    """Who the person is in a user's event (commenter, button tapper, message sender)."""
+    if etype == "comments":
+        value = payload.get("value") or {}
+        sender = value.get("from") if isinstance(value, dict) else None
+        return str(sender["id"]) if isinstance(sender, dict) and sender.get("id") else None
+    if etype in ("postback", "message"):
+        sender = payload.get("sender") or {}
+        return str(sender["id"]) if sender.get("id") else None
+    return None
+
+
+def _fold_dms(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Our outgoing DMs (Instagram echoes) join the latest earlier event from the same person: the comment
+    that triggered the DM, or the button tap that sent the resource. Echoes never show on their own.
+    `events` is newest first, so the triggering event comes after the echo in the list."""
+    out: list[dict[str, Any]] = []
+    for i, e in enumerate(events):
+        if e.get("own") != "DM sent":
+            out.append(e)
+            continue
+        to = str((e["payload"].get("recipient") or {}).get("id") or "")
+        for target in events[i + 1:]:
+            if not target.get("own") and _user_of(target["type"], target["payload"]) == to:
+                text = str((e["payload"].get("message") or {}).get("text") or "")
+                target.setdefault("dms", []).insert(0, text)
+                break
+    return out

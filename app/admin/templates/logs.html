@@ -10,9 +10,10 @@
 <details class="card">
  <summary style="color:var(--fg);font-weight:400"><div class="row between"><b>{{ e.title }}</b><span class="pill {{ e.status }}">{{ e.status }}</span></div>
  <div class="mut">#{{ e.id }} · {{ e.created_at|ist("%d %b %I:%M:%S %p") }} IST · tries {{ e.attempts }}</div>
- {% if e.reply %}<div class="small replied">✓ {{ "DM sent" if e.reply.dm }}{{ " · " if e.reply.dm and e.reply.public }}{{ "Comment reply sent" if e.reply.public }}{% if e.reply.at %} · {{ e.reply.at|ist }}{% endif %}</div>{% endif %}
+ {% set dm = (e.reply and e.reply.dm) or e.dms %}{% set pub = e.reply and e.reply.public %}
+ {% if dm or pub %}<div class="small replied">✓ {{ "DM sent" if dm }}{{ " · " if dm and pub }}{{ "Comment reply sent" if pub }}{% if e.reply and e.reply.at %} · {{ e.reply.at|ist }}{% endif %}</div>{% endif %}
  {% if e.last_error %}<div class="small" style="color:var(--bad)">{{ e.last_error[:160] }}</div>{% endif %}</summary>
- {% if e.summary %}<table class="kv">{% for k, v in e.summary %}<tr><th>{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}{% if e.reply and e.reply.text %}<tr><th>Our reply</th><td>{{ e.reply.text }}</td></tr>{% endif %}</table>{% endif %}
+ {% if e.summary %}<table class="kv">{% for k, v in e.summary %}<tr><th>{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}{% if e.reply and e.reply.text %}<tr><th>Our reply</th><td>{{ e.reply.text }}</td></tr>{% endif %}{% for d in e.dms or [] %}{% if d %}<tr><th>Our DM</th><td>{{ d }}</td></tr>{% endif %}{% endfor %}</table>{% endif %}
  {% if e.last_error %}<div class="small" style="color:var(--bad);margin-top:8px"><b>Error:</b> {{ e.last_error }}</div>{% endif %}
  <details class="more"><summary>All details</summary>
   <table class="kv">{% for k, v in e.details %}<tr><th>{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}</table>

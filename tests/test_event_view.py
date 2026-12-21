@@ -64,3 +64,13 @@ def test_ig_comment_shows_dm_and_reply() -> None:
                                                         "text": "Sent!"}})
     out = merge_replies([echo, user], {"c1": {"replied_at": "t", "public_reply_id": "c2"}})
     assert out == [user] and user["reply"]["dm"] and user["reply"]["text"] == "Sent!"
+
+
+def test_dm_echoes_fold_into_comment_and_tap() -> None:
+    user = _ev("comments", {"entry_id": "17", "value": {"id": "c1", "from": {"id": "2"}, "text": "GUIDE"}})
+    tap = _ev("postback", {"sender": {"id": "2"}, "postback": {"title": "Send it to me"}})
+    dm1 = _ev("message", {"sender": {"id": "17"}, "recipient": {"id": "2"}, "message": {"is_echo": True, "text": "Hi"}})
+    dm2 = _ev("message", {"sender": {"id": "17"}, "recipient": {"id": "2"}, "message": {"is_echo": True, "text": "Here"}})
+    stray = _ev("message", {"sender": {"id": "17"}, "recipient": {"id": "9"}, "message": {"is_echo": True}})
+    out = merge_replies([stray, dm2, tap, dm1, user], {})  # newest first
+    assert out == [tap, user] and tap["dms"] == ["Here"] and user["dms"] == ["Hi"]
