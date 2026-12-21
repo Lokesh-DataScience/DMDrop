@@ -91,3 +91,25 @@ def summary(etype: str, payload: dict[str, Any]) -> list[Row]:
 def details(payload: dict[str, Any]) -> list[Row]:
     """Every field, flattened and labelled."""
     return [(_label(k), _show(k, v)) for k, v in _flatten(payload)]
+
+
+def own_activity(etype: str, payload: dict[str, Any]) -> str | None:
+    """A short label when the event is our own account's doing (our reply, our reaction, our DM), else None.
+    Meta echoes these back to us; the worker skips them, so the panel shows one line instead of details."""
+    msg = payload.get("message")
+    if etype == "message" and isinstance(msg, dict) and msg.get("is_echo"):
+        return "DM sent"
+    value = payload.get("value")
+    if not isinstance(value, dict):
+        return None
+    author = (value.get("from") or {}).get("id") if isinstance(value.get("from"), dict) else None
+    if not author or str(author) != str(payload.get("entry_id")):
+        return None
+    if etype == "comments":
+        return "Comment reply sent"
+    item = value.get("item")
+    if item == "comment":
+        return "Comment reply sent" if value.get("verb") in (None, "add") else f"Your comment {VERBS.get(str(value.get('verb')), value.get('verb'))}"
+    if item == "reaction":
+        return "Your Page reacted"
+    return f"Your Page: {item or etype}"

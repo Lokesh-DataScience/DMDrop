@@ -174,6 +174,7 @@ async def dashboard(request: Request, _: Guard) -> Response:
     rows = await pool.fetch("""select id, type, payload, status, attempts, last_error, created_at from events
                                  order by id desc limit 8""")
     events = [{**dict(r), "title": _event_title(r["type"], _fields(r["payload"])),
+               "own": event_view.own_activity(r["type"], _fields(r["payload"])),
                "platform": "Facebook" if r["type"] == "feed" else "Instagram"} for r in rows]
     return await render(request, "dashboard.html", stats=stats, events=events)
 
@@ -559,6 +560,7 @@ async def logs_page(request: Request, _: Guard) -> Response:
     for r in rows:
         payload = _fields(r["payload"])
         events.append({**dict(r), "title": _event_title(r["type"], payload),
+                       "own": event_view.own_activity(r["type"], payload),
                        "platform": "Facebook" if r["type"] == "feed" else "Instagram",
                        "summary": event_view.summary(r["type"], payload),
                        "details": event_view.details(payload),

@@ -1,4 +1,4 @@
-from app.admin.event_view import details, summary
+from app.admin.event_view import details, own_activity, summary
 
 
 def test_fb_comment_summary() -> None:
@@ -23,3 +23,14 @@ def test_ig_comment_and_message() -> None:
 def test_details_flatten_unknown_keys() -> None:
     rows = details({"value": {"some_thing": {"deep": [1]}, "flag": True, "empty": []}})
     assert ("Some thing › deep › 1", "1") in rows and ("Flag", "yes") in rows and ("Empty", "(none)") in rows
+
+
+def test_own_activity() -> None:
+    page = {"entry_id": "99", "value": {"from": {"id": "99"}, "item": "comment", "verb": "add"}}
+    assert own_activity("feed", page) == "Comment reply sent"
+    assert own_activity("feed", {"entry_id": "99", "value": {"from": {"id": "99"}, "item": "reaction"}}) \
+        == "Your Page reacted"
+    assert own_activity("feed", {"entry_id": "99", "value": {"from": {"id": "5"}, "item": "comment"}}) is None
+    assert own_activity("comments", {"entry_id": "17", "value": {"from": {"id": "17"}}}) == "Comment reply sent"
+    assert own_activity("message", {"message": {"is_echo": True}}) == "DM sent"
+    assert own_activity("message", {"message": {"text": "hi"}}) is None

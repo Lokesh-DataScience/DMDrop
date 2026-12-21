@@ -3,6 +3,9 @@
 {% block content %}
 <div class="tabs">{% for s, label in [("", "All"), ("failed", "Failed"), ("pending", "Pending"), ("ignored", "Ignored"), ("done", "Done")] %}<a href="/admin/logs{{ '?status=' ~ s if s }}" class="{{ 'act' if s == status }}">{{ label }}</a>{% endfor %}</div>
 {% for e in events %}
+{% if e.own %}
+<div class="card own row between"><span><span class="tick">✓</span> {{ e.own }} <span class="pill {{ e.platform|lower }}">{{ e.platform }}</span></span><span class="mut">{{ e.created_at|ist }} IST</span></div>
+{% else %}
 <details class="card">
  <summary style="color:var(--fg);font-weight:400"><div class="row between"><span><b>{{ e.title }}</b> <span class="pill {{ e.platform|lower }}">{{ e.platform }}</span></span><span class="pill {{ e.status }}">{{ e.status }}</span></div>
  <div class="mut">#{{ e.id }} · {{ e.created_at|ist("%d %b %I:%M:%S %p") }} IST · tries {{ e.attempts }}</div>
@@ -15,5 +18,6 @@
  </details>
  {% if e.status == 'failed' %}<form method="post" action="/admin/events/{{ e.id }}/retry"><button class="sec full" type="submit">Retry</button></form>{% endif %}
 </details>
+{% endif %}
 {% else %}{% if db %}<div class="mut">No events.</div>{% endif %}{% endfor %}
 {% endblock %}

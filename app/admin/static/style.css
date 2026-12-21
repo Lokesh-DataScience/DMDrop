@@ -48,3 +48,4 @@ table{width:100%;border-collapse:collapse;font-size:14px}td{padding:6px 4px;bord
 .kv td{overflow-wrap:anywhere;word-break:break-word}
 details.more{margin-top:10px}details.more>summary{font-size:13px;color:var(--mut);cursor:pointer}
 @media (max-width:420px){.kv,.kv tbody,.kv tr,.kv th,.kv td{display:block;width:100%}.kv th{border:0;padding:8px 0 0}.kv td{padding:2px 0 8px}}
+.card.own{padding:10px 14px;font-size:14px}.tick{color:var(--ok);font-weight:700}
