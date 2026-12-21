@@ -520,6 +520,13 @@ async def contact_delete(request: Request, _: Guard, cid: str) -> Response:
 
 # ---------- logs ----------
 
+def _event_title(etype: str, payload: dict[str, Any]) -> str:
+    """Heading for a log card: the item (comment, reaction, post...) when Meta sends one, else the field."""
+    value = payload.get("value")
+    item = value.get("item") if isinstance(value, dict) else None
+    return str(item) if item else etype
+
+
 @router.get("/logs")
 async def logs_page(request: Request, _: Guard) -> Response:
     pool = _pool(request)
@@ -530,8 +537,12 @@ async def logs_page(request: Request, _: Guard) -> Response:
             rows = await pool.fetch("select * from events where status = $1 order by id desc limit 60", status)
         else:
             rows = await pool.fetch("select * from events order by id desc limit 60")
-    events = [{**dict(r), "payload_pretty": json.dumps(_fields(r["payload"]), indent=2, ensure_ascii=False)}
-              for r in rows]
+    events = []
+    for r in rows:
+        payload = _fields(r["payload"])
+        events.append({**dict(r), "title": _event_title(r["type"], payload),
+                       "platform": "Facebook" if r["type"] == "feed" else "Instagram",
+                       "payload_pretty": json.dumps(payload, indent=2, ensure_ascii=False)})
     return await render(request, "logs.html", events=events, status=status)
 
 

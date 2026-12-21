@@ -17,6 +17,7 @@ a{color:var(--acc);text-decoration:none}
 .pill.on{border-color:var(--ok);color:var(--ok)}.pill.off{color:var(--mut)}
 .pill.failed,.pill.no_follow{border-color:var(--bad);color:var(--bad)}.pill.done,.pill.delivered{border-color:var(--ok);color:var(--ok)}
 .pill.pending,.pill.awaiting_follow{border-color:var(--warn);color:var(--warn)}
+.pill.instagram{border-color:#d6249f;color:#d6249f}.pill.facebook{border-color:#1877f2;color:#1877f2}
 label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 input,select,textarea{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg)}
 textarea{min-height:90px;resize:vertical}

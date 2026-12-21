@@ -4,7 +4,7 @@
 <div class="tabs">{% for s, label in [("", "All"), ("failed", "Failed"), ("pending", "Pending"), ("ignored", "Ignored"), ("done", "Done")] %}<a href="/admin/logs{{ '?status=' ~ s if s }}" class="{{ 'act' if s == status }}">{{ label }}</a>{% endfor %}</div>
 {% for e in events %}
 <details class="card">
- <summary style="color:var(--fg);font-weight:400"><div class="row between"><b>{{ e.type }}</b><span class="pill {{ e.status }}">{{ e.status }}</span></div>
+ <summary style="color:var(--fg);font-weight:400"><div class="row between"><span><b>{{ e.title }}</b> <span class="pill {{ e.platform|lower }}">{{ e.platform }}</span></span><span class="pill {{ e.status }}">{{ e.status }}</span></div>
  <div class="mut">#{{ e.id }} · {{ e.created_at|ist("%d %b %I:%M:%S %p") }} IST · tries {{ e.attempts }}</div>
  {% if e.last_error %}<div class="small" style="color:var(--bad)">{{ e.last_error[:160] }}</div>{% endif %}</summary>
  <pre>{{ e.payload_pretty }}</pre>
