@@ -154,6 +154,7 @@ def test_ist_formatting() -> None:
     from datetime import UTC, datetime
 
     from app.lib.timefmt import fmt_ist
-    assert fmt_ist(datetime(2026, 12, 21, 5, 3, tzinfo=UTC)) == "21 Dec 10:33"
-    assert fmt_ist(datetime(2026, 12, 21, 20, 0, tzinfo=UTC), "%d %b %H:%M") == "22 Dec 01:30"  # crosses midnight
+    assert fmt_ist(datetime(2026, 12, 21, 5, 3, tzinfo=UTC)) == "21 Dec 10:33 AM"
+    assert fmt_ist(datetime(2026, 12, 21, 9, 0, tzinfo=UTC)) == "21 Dec 02:30 PM"
+    assert fmt_ist(datetime(2026, 12, 21, 20, 0, tzinfo=UTC)) == "22 Dec 01:30 AM"  # crosses midnight
     assert fmt_ist(None) == ""

@@ -14,7 +14,7 @@ def to_ist(dt: datetime | None) -> datetime | None:
     return (dt if dt.tzinfo else dt.replace(tzinfo=UTC)).astimezone(IST)
 
 
-def fmt_ist(dt: datetime | None, pattern: str = "%d %b %H:%M") -> str:
-    """For templates: '21 Dec 10:35'. Empty for None."""
+def fmt_ist(dt: datetime | None, pattern: str = "%d %b %I:%M %p") -> str:
+    """For templates, 12-hour clock: '21 Dec 10:35 AM'. Empty for None."""
     d = to_ist(dt)
     return d.strftime(pattern) if d else ""

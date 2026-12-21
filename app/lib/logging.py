@@ -24,7 +24,7 @@ def redact(data: dict[str, Any]) -> dict[str, Any]:
 
 class _JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
-        payload: dict[str, Any] = {"time": datetime.fromtimestamp(record.created, IST).strftime("%Y-%m-%d %H:%M:%S IST"),
+        payload: dict[str, Any] = {"time": datetime.fromtimestamp(record.created, IST).strftime("%Y-%m-%d %I:%M:%S %p IST"),
                                    "level": record.levelname, "logger": record.name, "msg": record.getMessage()}
         extra = getattr(record, "fields", None)
         if isinstance(extra, dict):
