@@ -550,12 +550,17 @@ def _event_title(etype: str, payload: dict[str, Any]) -> str:
 async def logs_page(request: Request, _: Guard) -> Response:
     pool = _pool(request)
     status = request.query_params.get("status", "")
+    platform = request.query_params.get("platform", "instagram")
+    platform = platform if platform in PLATFORMS else "instagram"
     rows: list[asyncpg.Record] = []
     if pool:
+        where = "type = 'feed'" if platform == "facebook" else "type <> 'feed'"  # feed = Facebook Page
         if status in ("pending", "processing", "done", "failed", "ignored"):
-            rows = await pool.fetch("select * from events where status = $1 order by id desc limit 60", status)
+            rows = await pool.fetch(f"select * from events where {where} and status = $1 order by id desc limit 60",
+                                    status)
         else:
-            rows = await pool.fetch("select * from events order by id desc limit 60")
+            status = ""
+            rows = await pool.fetch(f"select * from events where {where} order by id desc limit 60")
     events = []
     for r in rows:
         payload = _fields(r["payload"])
@@ -565,7 +570,7 @@ async def logs_page(request: Request, _: Guard) -> Response:
                        "summary": event_view.summary(r["type"], payload),
                        "details": event_view.details(payload),
                        "payload_pretty": json.dumps(payload, indent=2, ensure_ascii=False)})
-    return await render(request, "logs.html", events=events, status=status)
+    return await render(request, "logs.html", events=events, status=status, platform=platform)
 
 
 @router.post("/events/{eid}/retry")
@@ -575,4 +580,6 @@ async def event_retry(request: Request, _: Guard, eid: int) -> Response:
         return back("/admin/logs", err="Database not connected.")
     await pool.execute("""update events set status = 'pending', attempts = 0, next_attempt_at = now(),
                           last_error = null where id = $1 and status = 'failed'""", eid)
-    return back("/admin/logs?status=failed", msg="Queued for retry.")
+    etype = await pool.fetchval("select type from events where id = $1", eid)
+    plat = "facebook" if etype == "feed" else "instagram"
+    return back(f"/admin/logs?platform={plat}&status=failed", msg="Queued for retry.")
