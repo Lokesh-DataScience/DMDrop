@@ -24,7 +24,7 @@ Make the icon again after moving to Render (fixed URL).
 ## What's in it
 | Tab | You can |
 |---|---|
-| Home | See leads, contacts, last-24h activity, failures. **Pause / resume** all replies. |
+| Home | See at a glance if the bot is working, what needs fixing (failed events, expired token, stuck queue, no active rule, nothing arriving from Meta), the latest people and where each one is, and recent activity. **Pause / resume** all replies. |
 | Rules | Add, edit, turn on/off, delete keyword rules (keyword, match type, resource name + link, post, tags, priority). |
 | Replies | Edit the DM + button, public reply and follow-nudge texts; default or per rule; on/off; delete. |
 | Contacts | Search, filter by tag, open a contact (tags, fields, leads, conversation), add/remove tags, set fields, reset, delete, export CSV. |

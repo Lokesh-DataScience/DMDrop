@@ -77,3 +77,9 @@ details.more{margin-top:10px}details.more>summary{font-size:13px;color:var(--mut
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut);margin-bottom:6px}
 .key{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}.key.s1{background:var(--s1)}.key.s2{background:var(--s2)}.key.s3{background:var(--s3)}
 .tip{display:none;position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;white-space:nowrap;box-shadow:0 4px 14px rgb(0 0 0/.14)}
+
+/* Home */
+.health .grow{flex:1;min-width:0}.health .state{display:flex;align-items:center;gap:8px;font-size:18px}
+.health .state i{flex:none;width:12px;height:12px;border-radius:50%;background:var(--ok)}.health.warn .state i{background:var(--warn)}.health.paused .state i{background:var(--mut)}
+.alert{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:10px 0;border-bottom:1px solid var(--line)}.alert:last-child{border:0;padding-bottom:0}.alert a{flex:none}
+.who{min-width:0;overflow-wrap:anywhere}

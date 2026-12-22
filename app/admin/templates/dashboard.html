@@ -3,21 +3,22 @@
 {% block head_action %}<form method="post" action="/admin/logout" class="inline"><button class="sec small" type="submit">Sign out</button></form>{% endblock %}
 {% block content %}
 {% if db %}
-<form method="post" action="/admin/pause" class="card row between">
- <div><b>{{ "Paused" if paused else "Running" }}</b><div class="mut">{{ "Comments and taps are not answered." if paused else "Replying to keyword comments and button taps." }}</div></div>
+{% set state = "paused" if paused else ("warn" if alerts else "ok") %}
+<form method="post" action="/admin/pause" class="card row between health {{ state }}">
+ <div class="grow"><b class="state"><i></i>{{ {"paused": "Paused", "warn": "Needs a look", "ok": "All good"}[state] }}</b>
+  <div class="mut">{{ "Comments and taps are not answered." if paused else ("Replies are on." if alerts else "Replying to keyword comments and button taps.") }}{% if last_seen %} Last activity {{ last_seen }} ago.{% endif %}</div></div>
  <input type="hidden" name="value" value="{{ 'off' if paused else 'on' }}">
  <button type="submit" class="{{ '' if paused else 'sec' }}">{{ "Resume" if paused else "Pause" }}</button>
 </form>
-{% if stats %}
-<div class="grid">
- <div class="stat"><b>{{ stats.delivered }}</b><span>Leads delivered</span></div>
- <div class="stat"><b>{{ stats.contacts }}</b><span>Contacts</span></div>
- <div class="stat"><b>{{ stats.comments_24h }}</b><span>Keyword comments, 24h</span></div>
- <div class="stat"><b>{{ stats.delivered_24h }}</b><span>Resources sent, 24h</span></div>
- <div class="stat"><b>{{ stats.awaiting }}</b><span>Waiting for follow</span></div>
- <div class="stat"><b>{{ stats.no_follow }}</b><span>Didn't follow</span></div>
- <div class="stat"><b>{{ stats.active_rules }}</b><span>Active rules</span></div>
- <div class="stat"><b style="color:{{ 'var(--bad)' if stats.failed else 'inherit' }}">{{ stats.failed }}</b><span>Failed events</span></div>
+{% if alerts %}<div class="card"><h2>To fix</h2>
+ {% for a in alerts %}<div class="alert"><span>{{ a.text }}</span>{% if a.url %}<a class="small" href="{{ a.url }}"{% if a.url.startswith('https') %} target="_blank" rel="noopener"{% endif %}>{{ a.action }}</a>{% endif %}</div>{% endfor %}
+</div>{% endif %}
+<div class="card list"><div class="row between"><h2>Latest people</h2><a class="small" href="/admin/contacts">All contacts</a></div>
+ {% set labels = {"delivered": "Got it", "awaiting_follow": "Waiting for follow", "no_follow": "Didn't follow", "no_tap": "Hasn't tapped yet"} %}
+ {% for c in people %}<a class="item" href="/admin/contacts/{{ c.id }}">
+  <div class="row between"><b class="who">{{ "@" ~ c.username if c.username else c.igsid }}</b><span class="pill {{ c.status }}">{{ labels[c.status] }}</span></div>
+  <div class="mut">{{ c.keyword }} · {{ c.replied_at|ist }} IST</div></a>
+ {% else %}<div class="mut">No keyword comments yet.</div>{% endfor %}
 </div>
 <div class="card"><div class="row between"><h2>Recent activity</h2><a class="small" href="/admin/logs">All logs</a></div>
  {% for e in events %}
@@ -26,8 +27,6 @@
   <span class="mut">{{ e.created_at|ist }} IST</span>
  </div>
  {% else %}<div class="mut">No events yet.</div>{% endfor %}
- {% if stats.last_event %}<div class="mut" style="margin-top:6px">Last webhook: {{ stats.last_event|ist }} IST · pending: {{ stats.pending }}</div>{% endif %}
 </div>
-{% endif %}
 {% endif %}
 {% endblock %}

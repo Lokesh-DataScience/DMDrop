@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Form, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
 
-from app.admin import event_view
+from app.admin import event_view, home
 from app.admin.auth import (
     COOKIE,
     MIN_PASSWORD_LEN,
@@ -160,26 +160,18 @@ async def logout(_: Guard) -> Response:
 async def dashboard(request: Request, _: Guard) -> Response:
     pool = _pool(request)
     if pool is None:
-        return await render(request, "dashboard.html", stats=None, events=[])
-    stats = await pool.fetchrow("""
-        select
-          (select count(*) from contacts) as contacts,
-          (select count(*) from leads where status = 'delivered') as delivered,
-          (select count(*) from leads where status = 'awaiting_follow') as awaiting,
-          (select count(*) from leads where status = 'no_follow') as no_follow,
-          (select count(*) from messages_log where kind = 'comment' and sent_at > now() - interval '24 hours') as comments_24h,
-          (select count(*) from messages_log where kind = 'resource' and sent_at > now() - interval '24 hours') as delivered_24h,
-          (select count(*) from events where status = 'pending') as pending,
-          (select count(*) from events where status = 'failed') as failed,
-          (select count(*) from rules where active) as active_rules,
-          (select max(created_at) from events) as last_event""")
+        return await render(request, "dashboard.html", events=[])
+    acct = _account(request)
+    h, now = await home.health(pool, acct), home.now_utc()
     rows = await pool.fetch(f"""select id, type, payload, status, attempts, last_error, created_at from events
                                   where {NO_REACTIONS} order by id desc limit 12""")
     events = [{**dict(r), "payload": (pl := _fields(r["payload"])), "title": _event_title(r["type"], pl),
                "own": event_view.own_activity(r["type"], pl),
                "platform": "Facebook" if r["type"] == "feed" else "Instagram"} for r in rows]
     events = (await _with_replies(pool, events))[:8]
-    return await render(request, "dashboard.html", stats=stats, events=events)
+    return await render(request, "dashboard.html", events=events, alerts=home.alerts(h, now),
+                        last_seen=home.ago(now - h.last_event) if h.last_event else None,
+                        people=await home.latest_people(pool, acct))
 
 
 @router.post("/pause")
