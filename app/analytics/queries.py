@@ -9,6 +9,7 @@ import asyncpg
 from app.lib.timefmt import IST, now_ist
 
 TZ = "'Asia/Kolkata'"
+FB_COMMENT = "(type = 'feed' and payload->'value'->>'item' = 'comment' and payload->'value'->>'verb' = 'add')"
 
 
 def period_start(days: int, today: date | None = None) -> datetime:
@@ -89,12 +90,6 @@ async def funnel(pool: asyncpg.Pool, acct: str, since: datetime) -> dict[str, in
     return dict(row)
 
 
-async def fb_replies(pool: asyncpg.Pool, acct: str, since: datetime) -> int:
-    return int(await pool.fetchval(
-        """select count(*) from comment_replies cr join rules r on r.id = cr.rule_id
-           where r.account_id = $1::uuid and r.trigger_type = 'fb_comment' and cr.replied_at >= $2""", acct, since))
-
-
 async def by_keyword(pool: asyncpg.Pool, acct: str, since: datetime) -> list[dict[str, Any]]:
     rows = await pool.fetch("""
         with p as (select cr.rule_id, cr.contact_id, min(cr.replied_at) as at from comment_replies cr
@@ -122,12 +117,64 @@ async def by_dm_text(pool: asyncpg.Pool, acct: str, since: datetime) -> list[dic
     return [dict(r) for r in rows]
 
 
-async def comment_hours(pool: asyncpg.Pool, since: datetime) -> list[int]:
+async def comment_hours(pool: asyncpg.Pool, since: datetime, facebook: bool = False) -> list[int]:
     """All comments from other people (keyword or not) by hour of the day, 0-23 IST."""
+    kind = FB_COMMENT if facebook else "type = 'comments'"
     rows = await pool.fetch(f"""
         select extract(hour from created_at at time zone {TZ})::int as h, count(*) as n from events
-        where type = 'comments' and created_at >= $1
+        where {kind} and created_at >= $1
           and payload->'value'->'from'->>'id' is distinct from payload->>'entry_id'
         group by 1""", since)
     found = {r["h"]: r["n"] for r in rows}
     return [found.get(h, 0) for h in range(24)]
+
+
+# ---------- Facebook Page ----------
+# "Answered" needs public_reply_id: a comment Facebook refused to let us answer also has a comment_replies row.
+
+async def fb_posts(pool: asyncpg.Pool, acct: str, since: datetime) -> list[dict[str, Any]]:
+    """Page posts from the period, named like reels: likes = all reactions, reach = people who viewed it."""
+    rows = await pool.fetch("""
+        with answered as (
+          select e.payload->'value'->>'post_id' as post_id, count(distinct cr.comment_id) as n
+          from comment_replies cr
+          join rules r on r.id = cr.rule_id and r.account_id = $1::uuid and r.trigger_type = 'fb_comment'
+          join events e on e.type = 'feed' and e.payload->'value'->>'comment_id' = cr.comment_id
+          where cr.public_reply_id is not null group by 1)
+        select p.message as caption, p.permalink, p.picture_url as thumbnail_url, p.posted_at, p.views,
+               p.viewers as reach, p.reactions as likes, p.comments, p.shares, p.clicks, coalesce(a.n, 0) as replies
+        from fb_posts p left join answered a using (post_id)
+        where p.account_id = $1::uuid and p.posted_at >= $2 order by p.posted_at desc""", acct, since)
+    return [dict(r) for r in rows]
+
+
+async def fb_followers(pool: asyncpg.Pool, acct: str, since: datetime) -> list[tuple[date, int]]:
+    rows = await pool.fetch("select day, followers from fb_follower_days where account_id = $1::uuid and day >= $2 "
+                            "order by day", acct, since.date())
+    return [(r["day"], r["followers"]) for r in rows]
+
+
+async def fb_daily(pool: asyncpg.Pool, acct: str, since: datetime) -> list[dict[str, Any]]:
+    """Comments per day from other people, and how many the bot answered. Quiet days are zeros."""
+    rows = await pool.fetch(f"""
+        with days as (select generate_series(($2::timestamptz at time zone {TZ})::date,
+                                             (now() at time zone {TZ})::date, interval '1 day')::date as day),
+        got as (select (created_at at time zone {TZ})::date as day, count(*) as n from events
+                where {FB_COMMENT} and created_at >= $2
+                  and payload->'value'->'from'->>'id' is distinct from payload->>'entry_id' group by 1),
+        sent as (select (cr.replied_at at time zone {TZ})::date as day, count(*) as n
+                 from comment_replies cr join rules r on r.id = cr.rule_id
+                 where r.account_id = $1::uuid and r.trigger_type = 'fb_comment' and cr.replied_at >= $2
+                   and cr.public_reply_id is not null group by 1)
+        select d.day, coalesce(g.n, 0) as comments, coalesce(s.n, 0) as replies
+        from days d left join got g using (day) left join sent s using (day) order by d.day""", acct, since)
+    return [dict(r) for r in rows]
+
+
+async def fb_by_keyword(pool: asyncpg.Pool, acct: str, since: datetime) -> list[dict[str, Any]]:
+    rows = await pool.fetch("""
+        select r.keyword, count(*) as replies from comment_replies cr
+        join rules r on r.id = cr.rule_id and r.account_id = $1::uuid and r.trigger_type = 'fb_comment'
+        where cr.replied_at >= $2 and cr.public_reply_id is not null
+        group by r.id, r.keyword order by replies desc, r.keyword limit 10""", acct, since)
+    return [dict(r) for r in rows]

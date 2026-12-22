@@ -1,27 +1,30 @@
 {% extends "base.html" %}
 {% block h1 %}Analytics{% endblock %}
-{% block head_action %}{% if db and view == 'reels' and not setup %}<form method="post" action="/admin/analytics/refresh" class="inline"><button class="sec small" type="submit">Refresh</button></form>{% endif %}{% endblock %}
-{% macro url(v=view, d=days, s=sort) %}/admin/analytics?view={{ v }}&days={{ d }}{% if v == 'reels' %}&sort={{ s }}{% endif %}{% endmacro %}
-{% macro takeaway_card(items) %}{% if items %}<div class="card"><h2>What stands out</h2><ul class="takeaways">{% for t in items %}<li>{{ t }}</li>{% endfor %}</ul></div>{% endif %}{% endmacro %}
+{% block head_action %}{% if data and view == 'reels' %}<form method="post" action="/admin/analytics/refresh" class="inline"><input type="hidden" name="platform" value="{{ platform }}"><button class="sec small" type="submit">Refresh</button></form>{% endif %}{% endblock %}
+{% macro url(p=platform, v=view, d=days, s=sort) %}/admin/analytics?platform={{ p }}&view={{ v }}&days={{ d }}{% if v == 'reels' %}&sort={{ s }}{% endif %}{% endmacro %}
 {% block content %}
-<div class="tabs">{% for v, label in views.items() %}<a href="{{ url(v=v) }}" class="{{ 'act' if v == view }}">{{ label }}</a>{% endfor %}</div>
+{% set noun = "reel" if platform == "instagram" else "post" %}
+<div class="tabs">{% for p, label in platforms.items() %}<a href="{{ url(p=p) }}" class="{{ 'act' if p == platform }}">{{ label }}</a>{% endfor %}</div>
+<div class="tabs sub">{% for v, label in views.items() %}<a href="{{ url(v=v) }}" class="{{ 'act' if v == view }}">{{ label }}</a>{% endfor %}</div>
 <div class="tabs sub">{% for d, label in periods.items() %}<a href="{{ url(d=d) }}" class="{{ 'act' if d == days }}">{{ label }}</a>{% endfor %}</div>
 {% if setup %}<div class="flash err">{{ setup }}</div>{% endif %}
+{% if db and not connected %}<div class="card mut">Facebook isn't connected. Set FB_PAGE_ID and FB_PAGE_TOKEN in Render to see its numbers here.</div>{% endif %}
 
 {% if data and view == 'reels' %}
 {% if data.problem %}<div class="flash err">{{ data.problem }}</div>{% endif %}
+{% if data.no_views %}<div class="card mut">Facebook sent no views. It only shares them for Pages with 100 or more likes.</div>{% endif %}
 <div class="grid">
  <div class="stat"><b>{{ data.followers|compact }}</b><span>Followers{% if data.gained is not none %} · {{ '%+d'|format(data.gained) }} since {{ data.since_day.strftime('%d %b') }}{% endif %}</span></div>
- <div class="stat"><b>{{ data.total_views|compact }}</b><span>Views on these reels</span></div>
- <div class="stat"><b>{{ data.reels|length }}</b><span>Reels posted</span></div>
+ <div class="stat"><b>{{ data.total_views|compact }}</b><span>Views on these {{ noun }}s</span></div>
+ <div class="stat"><b>{{ data.reels|length }}</b><span>{{ noun|capitalize }}s published</span></div>
  <div class="stat"><b>{{ data.avg_engagement }}</b><span>Average engagement</span></div>
 </div>
-{{ takeaway_card(data.takeaways) }}
+{% if data.takeaways %}<div class="card"><h2>What stands out</h2><ul class="takeaways">{% for t in data.takeaways %}<li>{{ t }}</li>{% endfor %}</ul></div>{% endif %}
 <div class="card">
- <h2>Reels ranked</h2>
+ <h2>{{ noun|capitalize }}s ranked</h2>
  <div class="tabs sub">{% for s, label in sorts.items() %}<a href="{{ url(s=s) }}" class="{{ 'act' if s == sort }}">{{ label }}</a>{% endfor %}</div>
  {% if sort == 'follows' %}<p class="mut">People who followed you to get a resource after commenting on the reel. Instagram doesn't share total followers per reel.</p>
- {% elif sort == 'engagement' %}<p class="mut">Likes, comments, saves and shares per 100 people reached.</p>{% endif %}
+ {% elif sort == 'engagement' %}<p class="mut">{{ "Likes, comments, saves and shares per 100 people reached." if platform == "instagram" else "Reactions, comments and shares per 100 people who viewed it." }}</p>{% endif %}
  {% for r in data.reels %}
  <details class="reel">
   <summary>
@@ -30,53 +33,46 @@
     <span class="barline"><span class="track"><span class="bar" style="width:{{ r.width }}%"></span></span><b>{{ r.shown }}</b></span>
     <span class="mut">{{ r.posted_at|ist("%d %b %Y") }}{% if r.versus %} · {{ r.versus }}{% endif %}</span></span>
   </summary>
-  <table class="nums">
-   {% for k, label in sorts.items() if k != 'engagement' %}<tr><th>{{ label }}</th><td>{{ '{:,}'.format(r[k]) if r[k] is not none else '–' }}</td></tr>{% endfor %}
-   <tr><th>Engagement</th><td>{{ '%.1f%%'|format(r.engagement) if r.engagement is not none else '–' }}</td></tr>
-   <tr><th>People reached</th><td>{{ '{:,}'.format(r.reach) if r.reach is not none else '–' }}</td></tr>
-   <tr><th>Average watch time</th><td>{{ '%.1f s'|format(r.avg_watch_ms / 1000) if r.avg_watch_ms is not none else '–' }}</td></tr>
-   <tr><th>DMs sent by the bot</th><td>{{ r.dms }}</td></tr>
-   <tr><th>Resources delivered</th><td>{{ r.delivered }}</td></tr>
-  </table>
-  {% if r.permalink %}<a class="small" href="{{ r.permalink }}" target="_blank" rel="noopener">Open on Instagram</a>{% endif %}
+  <table class="nums">{% for label, value in r.details %}<tr><th>{{ label }}</th><td>{{ value }}</td></tr>{% endfor %}</table>
+  {% if r.permalink %}<a class="small" href="{{ r.permalink }}" target="_blank" rel="noopener">Open on {{ platforms[platform] }}</a>{% endif %}
  </details>
- {% else %}<div class="mut">{{ "No reels posted in this period." if data.synced else "No numbers yet. Tap Refresh to load your reels." }}</div>{% endfor %}
+ {% else %}<div class="mut">{{ "No " ~ noun ~ "s in this period." if data.synced else "No numbers yet. Tap Refresh to load your " ~ noun ~ "s." }}</div>{% endfor %}
 </div>
 <div class="card"><h2>Followers</h2>
  {% if data.follower_chart.labels|length > 1 %}<div class="chart" data-line='{{ data.follower_chart|tojson }}'></div>
  <details class="more"><summary>Show as table</summary><table class="nums">{% for d in data.follower_chart.labels|reverse %}<tr><th>{{ d }}</th><td>{{ '{:,}'.format(data.follower_chart['series'][0]['values'][-loop.index]) }}</td></tr>{% endfor %}</table></details>
- {% else %}<div class="mut">One count is saved per day, so the chart starts tomorrow. Instagram has no past days to load.</div>{% endif %}
+ {% else %}<div class="mut">One count is saved per day, so the chart needs two days of numbers. Past days aren't available.</div>{% endif %}
 </div>
-{% if data.synced %}<div class="mut">Updated {{ data.synced|ist }} IST, refreshes every 6 hours. Instagram's own numbers can be up to 48 hours behind.</div>{% endif %}
+{% if data.synced %}<div class="mut">Updated {{ data.synced|ist }} IST, refreshes every 6 hours. {{ "Instagram's own numbers can be up to 48 hours behind." if platform == "instagram" else "Facebook updates most of its numbers once a day." }}</div>{% endif %}
 {% endif %}
 
 {% if data and view == 'automation' %}
-<div class="grid">
- <div class="stat"><b>{{ data.funnel.dms|compact }}</b><span>People who got the DM</span></div>
- <div class="stat"><b>{{ data.funnel.delivered|compact }}</b><span>Got the resource{% if data.funnel.dms %} · {{ data.steps[2][2] }}%{% endif %}</span></div>
- <div class="stat"><b>{{ data.funnel.follows|compact }}</b><span>Followed you to get it</span></div>
- <div class="stat"><b>{{ data.fb_replies|compact }}</b><span>Facebook comments answered</span></div>
-</div>
-{{ takeaway_card(data.takeaways) }}
-<div class="card"><h2>People per day</h2>
+<div class="grid">{% for label, n in data.tiles %}<div class="stat"><b>{{ n|compact }}</b><span>{{ label }}</span></div>{% endfor %}</div>
+{% if data.takeaways %}<div class="card"><h2>What stands out</h2><ul class="takeaways">{% for t in data.takeaways %}<li>{{ t }}</li>{% endfor %}</ul></div>{% endif %}
+<div class="card"><h2>{{ "People" if platform == "instagram" else "Comments" }} per day</h2>
  <div class="chart" data-line='{{ data.daily_chart|tojson }}'></div>
- <details class="more"><summary>Show as table</summary><table class="nums wide"><tr><th>Day</th><td>DM</td><td>Tapped</td><td>Resource</td></tr>{% for d in data.daily|reverse %}<tr><th>{{ d.day.strftime('%d %b') }}</th><td>{{ d.dms }}</td><td>{{ d.taps }}</td><td>{{ d.delivered }}</td></tr>{% endfor %}</table></details>
+ <details class="more"><summary>Show as table</summary><table class="nums wide"><tr><th>Day</th>{% for name in data.daily_names.values() %}<td>{{ name }}</td>{% endfor %}</tr>{% for d in data.daily|reverse %}<tr><th>{{ d.day.strftime('%d %b') }}</th>{% for k in data.daily_names %}<td>{{ d[k] }}</td>{% endfor %}</tr>{% endfor %}</table></details>
 </div>
+{% if platform == "instagram" %}
 <div class="card"><h2>Where people drop off</h2>
  {% for name, n, pct in data.steps %}
  <div class="hbar"><span>{{ name }}</span><span class="barline"><span class="track"><span class="bar" style="width:{{ pct or 0 }}%"></span></span><b>{{ '{:,}'.format(n) }}</b></span>{% if not loop.first and pct is not none %}<span class="mut">{{ pct }}% of people who got the DM</span>{% endif %}</div>
  {% endfor %}
 </div>
+{% endif %}
 <div class="card"><h2>By keyword</h2>
- {% if data.keywords %}<table class="nums wide"><tr><th>Keyword</th><td>People</td><td>Got it</td><td>Rate</td></tr>{% for k in data.keywords %}<tr><th>{{ k.keyword }}</th><td>{{ k.dms }}</td><td>{{ k.delivered }}</td><td>{{ data.share(k.delivered, k.dms) }}%</td></tr>{% endfor %}</table>
- {% else %}<div class="mut">No keyword comments in this period.</div>{% endif %}
+ {% if not data.keywords %}<div class="mut">No keyword comments in this period.</div>
+ {% elif platform == "instagram" %}<table class="nums wide"><tr><th>Keyword</th><td>People</td><td>Got it</td><td>Rate</td></tr>{% for k in data.keywords %}<tr><th>{{ k.keyword }}</th><td>{{ k.dms }}</td><td>{{ k.delivered }}</td><td>{{ data.share(k.delivered, k.dms) }}%</td></tr>{% endfor %}</table>
+ {% else %}<table class="nums wide"><tr><th>Keyword</th><td>Comments answered</td></tr>{% for k in data.keywords %}<tr><th>{{ k.keyword }}</th><td>{{ k.replies }}</td></tr>{% endfor %}</table>{% endif %}
 </div>
+{% if platform == "instagram" %}
 <div class="card"><h2>Which DM text gets taps</h2>
  {% if data.texts %}<table class="nums wide"><tr><th>Text</th><td>Sent</td><td>Tapped</td></tr>{% for t in data.texts %}<tr><th>{{ t.body[:90] }}{{ '…' if t.body|length > 90 }}</th><td>{{ t.sent }}</td><td>{{ data.share(t.taps, t.sent) }}%</td></tr>{% endfor %}</table>
  {% else %}<div class="mut">No DMs sent in this period.</div>{% endif %}
 </div>
+{% endif %}
 <div class="card"><h2>When people comment</h2>
- {% if data.hours|sum %}<div class="chart" data-bars='{{ data.hour_chart|tojson }}'></div><div class="mut">All Instagram comments by hour, IST.</div>
+ {% if data.hours|sum %}<div class="chart" data-bars='{{ data.hour_chart|tojson }}'></div><div class="mut">All {{ platforms[platform] }} comments by hour, IST.</div>
  <details class="more"><summary>Show as table</summary><table class="nums">{% for n in data.hours %}<tr><th>{{ data.hour_label(loop.index0) }}</th><td>{{ n }}</td></tr>{% endfor %}</table></details>
  {% else %}<div class="mut">No comments in this period.</div>{% endif %}
 </div>

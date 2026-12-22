@@ -4,6 +4,7 @@ import contextlib
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from functools import partial
 
 import httpx
 from fastapi import FastAPI, Request
@@ -11,8 +12,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from app.admin import analytics_routes
 from app.admin import routes as admin
-from app.analytics.sync import InsightsSource
-from app.analytics.sync import run_forever as run_analytics
+from app.analytics import fb_sync
+from app.analytics import sync as ig_sync
 from app.api import tasks, webhook
 from app.config import get_settings
 from app.db.accounts import ensure_account
@@ -31,7 +32,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     s = get_settings()
     app.state.pool = None
     app.state.deps = None
-    app.state.insights = None
+    app.state.analytics = {}
     tasks_running: list[asyncio.Task[None]] = []
     http = httpx.AsyncClient(timeout=httpx.Timeout(15.0))
     if s.database_url is not None:
@@ -51,10 +52,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                                     CommentSettings(s.private_reply_text, s.test_media_id or None,
                                                     s.public_reply_jitter_max_s),
                                     fb, s.fb_page_id if fb else None)
-        app.state.insights = InsightsSource(graph, s.ig_account_id, account_id)
+        ig_source = ig_sync.InsightsSource(graph, s.ig_account_id, account_id)
+        app.state.analytics["instagram"] = ig_sync.Job(ig_sync.SYNC_KEY, partial(ig_sync.sync, pool, ig_source))
+        if fb is not None and s.fb_page_id:
+            fb_source = fb_sync.PageSource(fb, s.fb_page_id, account_id)
+            app.state.analytics["facebook"] = ig_sync.Job(fb_sync.SYNC_KEY, partial(fb_sync.sync, pool, fb_source))
         if s.run_worker_loop:
             tasks_running = [asyncio.create_task(run_forever(app.state.deps, s.worker_poll_seconds)),
-                             asyncio.create_task(run_analytics(pool, app.state.insights))]
+                             asyncio.create_task(ig_sync.run_forever(pool, list(app.state.analytics.values())))]
     else:
         log(logger, "DATABASE_URL not set: webhooks are verified and logged but not stored", logging.WARNING)
     yield

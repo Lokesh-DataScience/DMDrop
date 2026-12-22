@@ -9,11 +9,11 @@ from typing import Any
 import asyncpg
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
-from app.analytics import view
+from app.analytics import fb_sync, view
 from app.analytics.queries import period_start
 from app.analytics.sync import (
-    NO_PERMISSION,
     InsightsSource,
     is_reel,
     parse_insights,
@@ -134,7 +134,7 @@ def test_sync_and_pages(monkeypatch: pytest.MonkeyPatch) -> None:
             acct = app.state.deps.account_id
             # No insights permission: likes and comments still arrive, the page says what to fix.
             problem, rows = asyncio.run(run_sync(FakeInstagram(denied=True), acct))
-            assert problem == NO_PERMISSION
+            assert problem and "instagram_manage_insights" in problem and "IG_ACCESS_TOKEN" in problem
             assert [(r["likes"], r["views"]) for r in rows] == [(4, None), (9, None)]
             assert "instagram_manage_insights" in c.get("/admin/analytics").text
             problem, rows = asyncio.run(run_sync(FakeInstagram(), acct))
@@ -153,5 +153,109 @@ def test_sync_and_pages(monkeypatch: pytest.MonkeyPatch) -> None:
             assert [line["values"][-1] for line in chart["series"]] == [2, 1, 1] and len(chart["labels"]) == 7
             for q in ("?days=abc&sort=drop&view=x", "?days=365&sort=engagement", "?view=automation&days=365"):
                 assert c.get("/admin/analytics" + q).status_code == 200
+    finally:
+        app.dependency_overrides.clear()
+
+
+# ---------- Facebook ----------
+
+def test_fb_post_parsing() -> None:
+    assert fb_sync.is_own_post({"from": {"id": "P"}}, "P") and fb_sync.is_own_post({}, "P")
+    assert not fb_sync.is_own_post({"from": {"id": "visitor"}}, "P")
+    assert not fb_sync.is_own_post({"from": {"id": "P"}, "is_published": False}, "P")
+    assert fb_sync.total({"reactions": {"summary": {"total_count": 0}}}, "reactions") == 0
+    assert fb_sync.total({}, "comments") is None
+
+
+class FakePage:
+    """mode: ok | denied (no read_insights) | retired (post_clicks no longer exists)."""
+    def __init__(self, page_id: str, mode: str = "ok") -> None:
+        self.page_id, self.mode = page_id, mode
+
+    async def get_account(self, ig_id: str) -> dict[str, Any]:
+        return {"followers_count": 820}
+
+    async def get_page_posts(self, page_id: str, fields: str, after: str | None) -> dict[str, Any]:
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S+0000")
+        def post(n: int, author: str, **kw: Any) -> dict[str, Any]:
+            return {"id": f"{page_id}_{n}", "from": {"id": author}, "created_time": now, "is_published": True,
+                    "message": f"Post {n}", "reactions": {"summary": {"total_count": n}},
+                    "comments": {"summary": {"total_count": 3}}, **kw}
+        return {"data": [post(1, page_id, shares={"count": 2}), post(2, page_id), post(3, "visitor")]}
+
+    async def get_post_insights(self, post_id: str, metrics: tuple[str, ...]) -> dict[str, Any]:
+        if self.mode == "denied":
+            raise PermanentError(403, 200, None, "read_insights")
+        if self.mode == "retired" and "post_clicks" in metrics:
+            raise PermanentError(400, 100, None, "invalid metric")
+        return {"data": [{"name": m, "values": [{"value": 50}]} for m in metrics]}
+
+
+@needs_db
+def test_facebook_sync_and_pages(monkeypatch: pytest.MonkeyPatch) -> None:
+    page_id = uuid.uuid4().hex[:10]
+    s = _settings(db=DB).model_copy(update={"fb_page_id": page_id, "fb_page_token": SecretStr("p")})
+    monkeypatch.setattr("app.main.get_settings", lambda: s)
+    app.dependency_overrides[get_settings] = lambda: s
+
+    async def run_sync(mode: str, acct: str) -> tuple[str | None, list[asyncpg.Record]]:
+        pool = await asyncpg.create_pool(DB, min_size=1, max_size=2)
+        problem = await fb_sync.sync(pool, fb_sync.PageSource(FakePage(page_id, mode), page_id, acct))
+        rows = await pool.fetch("select * from fb_posts where account_id = $1::uuid order by post_id", acct)
+        await pool.close()
+        return problem, rows
+
+    async def seed(acct: str) -> None:
+        """Three comments on post 2: one answered, one refused by Facebook, one from the Page itself."""
+        c = await asyncpg.connect(DB)
+        rule = await c.fetchval("""insert into rules (account_id, trigger_type, keyword, resource_name, resource_url)
+                                   values ($1::uuid, 'fb_comment', 'JOBS', '', '') returning id""", acct)
+        for who, reply in (("a", "r1"), ("b", None), (page_id, None)):
+            key = f"{who}-{page_id}"
+            await c.execute("insert into events (external_id, type, payload) values ($1, 'feed', $2::jsonb)", key,
+                            json.dumps({"entry_id": page_id, "value": {
+                                "item": "comment", "verb": "add", "comment_id": key, "post_id": f"{page_id}_2",
+                                "from": {"id": who}}}))
+            if who != page_id:
+                await c.execute("insert into comment_replies (comment_id, rule_id, public_reply_id) "
+                                "values ($1, $2, $3)", key, rule, reply)
+        await c.close()
+
+    try:
+        with TestClient(app) as c:
+            c.post("/admin/login", data={"password": PW})
+            acct = app.state.deps.account_id
+            problem, rows = asyncio.run(run_sync("denied", acct))
+            assert problem and "read_insights" in problem and "FB_PAGE_TOKEN" in problem
+            assert [(r["reactions"], r["shares"], r["views"]) for r in rows] == [(1, 2, None), (2, 0, None)]
+            assert "read_insights" in c.get("/admin/analytics?platform=facebook").text
+            assert "read_insights" not in c.get("/admin/analytics").text  # Instagram has its own status
+            problem, rows = asyncio.run(run_sync("retired", acct))  # a retired metric doesn't lose the others
+            assert problem is None and [(r["views"], r["viewers"], r["clicks"]) for r in rows] == [(50, 50, None)] * 2
+            asyncio.run(run_sync("ok", acct))
+            asyncio.run(seed(acct))
+            page = c.get("/admin/analytics?platform=facebook&sort=replies").text
+            assert page.index("Post 2") < page.index("Post 1") and "Post 3" not in page and "820" in page
+            bot = c.get("/admin/analytics?platform=facebook&view=automation&days=7").text
+            chart = json.loads(bot.split("data-line='")[1].split("'")[0])
+            assert chart["series"][1]["values"][-1] == 1 and chart["series"][0]["values"][-1] >= 2
+            assert "JOBS" in bot
+            for q in ("&sort=saves", "&view=automation&days=365", "&sort=engagement"):
+                assert c.get("/admin/analytics?platform=facebook" + q).status_code == 200
+    finally:
+        app.dependency_overrides.clear()
+
+
+@needs_db
+def test_facebook_not_connected(monkeypatch: pytest.MonkeyPatch) -> None:
+    s = _settings(db=DB)
+    monkeypatch.setattr("app.main.get_settings", lambda: s)
+    app.dependency_overrides[get_settings] = lambda: s
+    try:
+        with TestClient(app) as c:
+            c.post("/admin/login", data={"password": PW})
+            assert "FB_PAGE_TOKEN" in c.get("/admin/analytics?platform=facebook").text
+            r = c.post("/admin/analytics/refresh", data={"platform": "facebook"})
+            assert r.url.params.get("err")
     finally:
         app.dependency_overrides.clear()

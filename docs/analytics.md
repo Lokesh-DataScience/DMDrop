@@ -21,3 +21,17 @@ shares and watch time don't.
   report followers per reel, so this is the only follower number that can be tied to a reel.
 - **Automation**: this app's own database, so it is live and covers everything since the bot started.
   Deleting or resetting a contact also removes them from these numbers.
+
+## Facebook
+Tap **Facebook** at the top. It shows the Page in `FB_PAGE_ID`.
+
+1. Supabase SQL Editor: run `migrations/0008_facebook_analytics.sql`.
+2. If the page says the token needs `read_insights`: make a new Page token the way `docs/facebook-comments.md` step 1
+   describes, with `read_insights` ticked **along with the five permissions listed there**, and put it in Render as
+   `FB_PAGE_TOKEN`. Reactions, comments and shares work without it; views, viewers and clicks don't.
+
+- **Posts**: your latest 60 Page posts, every 6 hours and when you tap Refresh. Facebook has no saves for Page posts,
+  and shares views only for Pages with 100 or more likes.
+- **Answered by bot**: comments on that post the bot replied to.
+- **Automation**: comments received and answered per day, results per keyword, busiest hours. There is no DM part
+  because the bot doesn't send DMs on Facebook.

@@ -4,6 +4,7 @@
 # Instagram does not report followers gained per reel, only for the whole account.
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
@@ -25,8 +26,6 @@ METRICS = ("likes", "comments", "saved", "shares", "views", "reach", "ig_reels_a
 FIELDS = "id,caption,media_type,permalink,thumbnail_url,timestamp,like_count,comments_count"
 FIELDS_MIN = "id,media_type,permalink,timestamp,like_count,comments_count"
 PERMISSION_CODES = {10, *range(200, 300)}
-NO_PERMISSION = ("Instagram refused the insights. The token needs the instagram_manage_insights permission: "
-                 "generate a new token with it ticked and update IG_ACCESS_TOKEN.")
 
 
 class InsightsReader(Protocol):
@@ -67,14 +66,26 @@ def parse_insights(body: dict[str, Any]) -> dict[str, int]:
     return out
 
 
-def friendly_error(err: GraphError) -> str:
+@dataclass(frozen=True)
+class Names:
+    """Words for error messages: which platform, and which setting and permission to fix."""
+    platform: str
+    token: str
+    permission: str
+
+
+INSTAGRAM = Names("Instagram", "IG_ACCESS_TOKEN", "instagram_manage_insights")
+
+
+def friendly_error(err: GraphError, names: Names) -> str:
     if isinstance(err, TokenError):
-        return "The Instagram token has expired or is invalid. Update IG_ACCESS_TOKEN."
+        return f"The {names.platform} token has expired or is invalid. Update {names.token}."
     if isinstance(err, RateLimited):
-        return "Instagram's request limit was reached. The numbers will update later."
+        return f"{names.platform}'s request limit was reached. The numbers will update later."
     if err.code in PERMISSION_CODES:
-        return NO_PERMISSION
-    return f"Instagram returned an error: {err.message or err.status}"
+        return (f"{names.platform} refused the insights. The token needs the {names.permission} permission: generate "
+                f"a new token with it ticked, plus the permissions it has now, and update {names.token}.")
+    return f"{names.platform} returned an error: {err.message or err.status}"
 
 
 async def _list_reels(src: InsightsSource) -> list[dict[str, Any]]:
@@ -97,26 +108,29 @@ async def _list_reels(src: InsightsSource) -> list[dict[str, Any]]:
     return reels[:MAX_REELS]
 
 
-async def _insights(src: InsightsSource, reels: list[dict[str, Any]]) -> tuple[list[dict[str, int]], str | None]:
-    """Insights per reel, in order. One bad reel is skipped; its error is only shown if every reel failed."""
+async def gather_insights(ids: list[str], fetch: Callable[[str], Awaitable[dict[str, int]]],
+                          names: Names) -> tuple[list[dict[str, int]], str | None]:
+    """Insights per post, in order. One bad post is skipped; its error is only shown if every post failed."""
     gate = asyncio.Semaphore(PARALLEL)
     errors: list[GraphError] = []
 
-    async def one(media_id: str) -> dict[str, int]:
+    def blocking() -> list[GraphError]:  # errors every other post would hit too
+        return [e for e in errors if isinstance(e, (TokenError, RateLimited)) or e.code in PERMISSION_CODES]
+
+    async def one(post_id: str) -> dict[str, int]:
         async with gate:
-            if any(isinstance(e, (TokenError, RateLimited)) or e.code in PERMISSION_CODES for e in errors):
-                return {}  # the rest would fail the same way
+            if blocking():
+                return {}
             try:
-                return parse_insights(await src.reader.get_media_insights(media_id, METRICS))
+                return await fetch(post_id)
             except GraphError as err:
                 errors.append(err)
                 return {}
 
-    results = list(await asyncio.gather(*(one(str(m["id"])) for m in reels)))
-    blocking = [e for e in errors if isinstance(e, (TokenError, RateLimited)) or e.code in PERMISSION_CODES]
-    if blocking:
-        return results, friendly_error(blocking[0])
-    return results, friendly_error(errors[0]) if errors and not any(results) else None
+    results = list(await asyncio.gather(*(one(i) for i in ids)))
+    if blocking():
+        return results, friendly_error(blocking()[0], names)
+    return results, friendly_error(errors[0], names) if errors and not any(results) else None
 
 
 async def _save_reel(pool: asyncpg.Pool, account_id: str, m: dict[str, Any], i: dict[str, int]) -> None:
@@ -154,31 +168,43 @@ async def sync(pool: asyncpg.Pool, src: InsightsSource) -> str | None:
                    on conflict (account_id, day) do update set followers = excluded.followers""",
                 src.account_id, now_ist().date(), followers)
         reels = await _list_reels(src)
-        numbers, problem = await _insights(src, reels)
+
+        async def fetch(media_id: str) -> dict[str, int]:
+            return parse_insights(await src.reader.get_media_insights(media_id, METRICS))
+
+        numbers, problem = await gather_insights([str(m["id"]) for m in reels], fetch, INSTAGRAM)
         for m, i in zip(reels, numbers, strict=True):
             await _save_reel(pool, src.account_id, m, i)
         log(logger, "analytics synced", reels=len(reels), problem=problem)
     except GraphError as err:
-        problem = friendly_error(err)
+        problem = friendly_error(err, INSTAGRAM)
         log(logger, "analytics sync failed", logging.WARNING, error=err.message)
     await set_setting(pool, SYNC_KEY, {"at": datetime.now(UTC).isoformat(), "error": problem})
     return problem
 
 
-async def last_sync(pool: asyncpg.Pool) -> tuple[datetime | None, str | None]:
-    raw = await get_setting(pool, SYNC_KEY) or {}
+async def last_sync(pool: asyncpg.Pool, key: str = SYNC_KEY) -> tuple[datetime | None, str | None]:
+    raw = await get_setting(pool, key) or {}
     return (datetime.fromisoformat(raw["at"]) if raw.get("at") else None), raw.get("error")
 
 
-async def run_forever(pool: asyncpg.Pool, src: InsightsSource, check_s: float = 900) -> None:
-    """Sync when the last one is over 6 hours old. Never stops because of an error."""
+@dataclass(frozen=True)
+class Job:
+    key: str  # where the result is stored in app_settings
+    run: Callable[[], Awaitable[str | None]]
+
+
+async def run_forever(pool: asyncpg.Pool, jobs: list[Job], check_s: float = 900) -> None:
+    """Run each job when its last sync is over 6 hours old. Never stops because of an error."""
     while True:
-        try:
-            at, _ = await last_sync(pool)
-            if at is None or datetime.now(UTC) - at > SYNC_EVERY:
-                await sync(pool, src)
-        except asyncpg.UndefinedTableError:
-            log(logger, "analytics tables missing: run migrations/0007_analytics.sql", logging.WARNING)
-        except Exception as exc:  # noqa: BLE001 - analytics must never take the bot down
-            log(logger, "analytics loop error", logging.ERROR, error=repr(exc)[:200])
+        for job in jobs:
+            try:
+                at, _ = await last_sync(pool, job.key)
+                if at is None or datetime.now(UTC) - at > SYNC_EVERY:
+                    await job.run()
+            except asyncpg.UndefinedTableError:
+                log(logger, "analytics tables missing: run the newest file in migrations/", logging.WARNING,
+                    job=job.key)
+            except Exception as exc:  # noqa: BLE001 - analytics must never take the bot down
+                log(logger, "analytics loop error", logging.ERROR, job=job.key, error=repr(exc)[:200])
         await asyncio.sleep(check_s)

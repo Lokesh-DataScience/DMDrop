@@ -130,8 +130,20 @@ class GraphClient:
                                 params={"fields": "name,username,is_user_follow_business"})
 
     async def get_account(self, ig_id: str) -> dict[str, Any]:
-        """The Instagram account's follower count."""
+        """Follower count of the Instagram account (or the Facebook Page)."""
         return await self._call("GET", ig_id, "account", params={"fields": "followers_count"})
+
+    async def get_page_posts(self, page_id: str, fields: str, after: str | None) -> dict[str, Any]:
+        """Facebook: one page of the Page's feed, newest first."""
+        params = {"fields": fields, "limit": "50"}
+        if after:
+            params["after"] = after
+        return await self._call("GET", f"{page_id}/feed", "fb_post_list", params=params)
+
+    async def get_post_insights(self, post_id: str, metrics: tuple[str, ...]) -> dict[str, Any]:
+        """Facebook: lifetime numbers of one post. Needs read_insights."""
+        return await self._call("GET", f"{post_id}/insights", "fb_post_insights",
+                                params={"metric": ",".join(metrics), "period": "lifetime"})
 
     async def get_media_page(self, ig_id: str, fields: str, after: str | None) -> dict[str, Any]:
         """One page of the account's posts, newest first."""
