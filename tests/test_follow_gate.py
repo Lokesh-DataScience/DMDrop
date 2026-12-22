@@ -19,8 +19,9 @@ URL = "https://example.com/the-guide"
 
 
 class FakeMessenger:
-    def __init__(self, profile: dict[str, Any] | Exception) -> None:
-        self.profile = profile
+    def __init__(self, profile: dict[str, Any] | Exception, link_ok: bool = True) -> None:
+        self.profile, self.link_ok = profile, link_ok
+        self.links: list[tuple[str, str] | None] = []
         self.sent: list[tuple[str, str, tuple[str, str] | None]] = []
 
     async def get_user_profile(self, igsid: str) -> dict[str, Any]:
@@ -28,8 +29,15 @@ class FakeMessenger:
             raise self.profile
         return self.profile
 
-    async def send_message(self, igsid: str, text: str, button: tuple[str, str] | None = None) -> dict[str, Any]:
+    async def profile_url(self) -> str | None:
+        return "https://www.instagram.com/me/"
+
+    async def send_message(self, igsid: str, text: str, button: tuple[str, str] | None = None,
+                           link: tuple[str, str] | None = None) -> dict[str, Any]:
+        if link and not self.link_ok:
+            raise PermanentError(400, 100, None, "bad button")
         self.sent.append((igsid, text, button))
+        self.links.append(link)
         return {"message_id": "m"}
 
     async def send_private_reply(self, comment_id: str, text: str,
@@ -117,6 +125,20 @@ async def test_not_following_gets_nudge_never_resource() -> None:
     assert not m.resource_sent()
     assert m.sent[0][2] is not None and m.sent[0][2][1] == f"FOLLOW_CHECK:{rid}"
     assert await _state(pool, who, rid) == (["awaiting_follow"], "awaiting_follow", 1)
+    await pool.close()
+
+
+@db
+async def test_nudge_has_follow_link_and_survives_its_rejection() -> None:
+    pool, acct, rid, who = await _setup()
+    rule = await get_rule(pool, acct, rid)
+    assert rule is not None
+    m = FakeMessenger(NOT_FOLLOWING)
+    assert await request_resource(pool, m, acct, who, rule) == "nudged"
+    assert m.links == [("Follow me", "https://www.instagram.com/me/")]
+    m = FakeMessenger(NOT_FOLLOWING, link_ok=False)
+    assert await request_resource(pool, m, acct, who, rule) == "nudged"
+    assert m.links == [None] and m.sent[0][2] is not None  # sent once, still with the check button
     await pool.close()
 
 

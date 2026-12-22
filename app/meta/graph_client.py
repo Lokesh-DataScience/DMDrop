@@ -10,7 +10,7 @@ from typing import Any, Protocol
 import httpx
 
 from app.lib.logging import log
-from app.meta.errors import TransientError, classify
+from app.meta.errors import GraphError, TransientError, classify
 
 logger = logging.getLogger("graph")
 HOSTS = {
@@ -27,19 +27,25 @@ class Messenger(Protocol):
 
     async def reply_to_comment(self, comment_id: str, text: str) -> dict[str, Any]: ...
 
-    async def send_message(self, igsid: str, text: str, button: tuple[str, str] | None = None) -> dict[str, Any]: ...
+    async def send_message(self, igsid: str, text: str, button: tuple[str, str] | None = None,
+                           link: tuple[str, str] | None = None) -> dict[str, Any]: ...
+
+    async def profile_url(self) -> str | None: ...
 
     async def get_user_profile(self, igsid: str) -> dict[str, Any]: ...
 
 
-def message_body(recipient: dict[str, str], text: str, button: tuple[str, str] | None) -> dict[str, Any]:
-    """Pure. button = (title, postback payload). With a button, sends a one-button template."""
+def message_body(recipient: dict[str, str], text: str, button: tuple[str, str] | None,
+                 link: tuple[str, str] | None = None) -> dict[str, Any]:
+    """Pure. button = (title, postback payload). With a button, sends a button template.
+    link = (title, https URL) adds a second button above it that opens a page."""
     if button is None:
         return {"recipient": recipient, "message": {"text": text}}
     title, payload = button
+    buttons = [{"type": "web_url", "title": link[0], "url": link[1]}] if link else []
+    buttons.append({"type": "postback", "title": title, "payload": payload})
     return {"recipient": recipient, "message": {"attachment": {"type": "template", "payload": {
-        "template_type": "button", "text": text[:640],
-        "buttons": [{"type": "postback", "title": title, "payload": payload}]}}}}
+        "template_type": "button", "text": text[:640], "buttons": buttons}}}}
 
 
 def private_reply_body(comment_id: str, text: str, button: tuple[str, str] | None) -> dict[str, Any]:
@@ -58,6 +64,8 @@ class GraphClient:
             raise ValueError("sender id missing: set FB_PAGE_ID when META_LOGIN_TYPE=facebook")
         self._http, self._token, self._version = http, token, version
         self._sender_id, self._base = sender_id, HOSTS[login_type]
+        self._login_type = login_type
+        self._profile_url: str | None = None
 
     async def _post(self, path: str, json: dict[str, Any], op: str) -> dict[str, Any]:
         return await self._call("POST", path, op, json=json)
@@ -99,10 +107,22 @@ class GraphClient:
         """Facebook Page: public reply under a comment (needs a Page token)."""
         return await self._post(f"{comment_id}/comments", {"message": text}, op="fb_comment_reply")
 
-    async def send_message(self, igsid: str, text: str, button: tuple[str, str] | None = None) -> dict[str, Any]:
+    async def send_message(self, igsid: str, text: str, button: tuple[str, str] | None = None,
+                           link: tuple[str, str] | None = None) -> dict[str, Any]:
         """Normal DM. Only valid inside the 24h window after the user's last message or tap."""
-        return await self._post(f"{self._sender_id}/messages", message_body({"id": igsid}, text, button),
+        return await self._post(f"{self._sender_id}/messages", message_body({"id": igsid}, text, button, link),
                                 op="send_message")
+
+    async def profile_url(self) -> str | None:
+        """Link to our own Instagram profile, looked up once. None if unknown: the caller goes on without it."""
+        if self._profile_url is None and self._login_type != "facebook":  # there the sender is a Page
+            try:
+                me = await self._call("GET", self._sender_id, "own_username", params={"fields": "username"})
+            except GraphError:
+                return None
+            if me.get("username"):
+                self._profile_url = f"https://www.instagram.com/{me['username']}/"
+        return self._profile_url
 
     async def get_user_profile(self, igsid: str) -> dict[str, Any]:
         """Needs the user's consent (they messaged or tapped). Includes is_user_follow_business."""

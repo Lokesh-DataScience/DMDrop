@@ -99,3 +99,24 @@ async def test_fb_comment_reply_request() -> None:
     g = GraphClient(httpx.AsyncClient(transport=httpx.MockTransport(handle)), "pagetok", "v27.0", "PAGE", "facebook")
     assert await g.reply_to_fb_comment("123_456", "Thanks!") == {"id": "r1"}
     assert seen == {"url": "https://graph.facebook.com/v27.0/123_456/comments", "body": {"message": "Thanks!"}}
+
+
+async def test_message_with_follow_link_and_profile_lookup() -> None:
+    seen: list[httpx.Request] = []
+
+    def handle(req: httpx.Request) -> httpx.Response:
+        seen.append(req)
+        return httpx.Response(200, json={"username": "lok", "id": "IGID"} if req.method == "GET" else {})
+
+    g = GraphClient(httpx.AsyncClient(transport=httpx.MockTransport(handle)), "tok", "v27.0", "IGID", "unified")
+    assert await g.profile_url() == await g.profile_url() == "https://www.instagram.com/lok/"
+    assert len(seen) == 1  # looked up once
+    await g.send_message("u", "hi", ("Done", "FOLLOW_CHECK:r"), ("Follow me", "https://www.instagram.com/lok/"))
+    assert json.loads(seen[1].content)["message"]["attachment"]["payload"]["buttons"] == [
+        {"type": "web_url", "title": "Follow me", "url": "https://www.instagram.com/lok/"},
+        {"type": "postback", "title": "Done", "payload": "FOLLOW_CHECK:r"}]
+
+
+async def test_profile_lookup_failure_means_no_link() -> None:
+    client = _client(httpx.MockTransport(lambda _r: httpx.Response(400, json={"error": {"code": 100}})))
+    assert await client.profile_url() is None

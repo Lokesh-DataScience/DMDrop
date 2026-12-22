@@ -2,58 +2,38 @@
   "_note": "Button labels with {resource} must stay <=20 chars after rendering; render.ts falls back to a generic label if not.",
   "dm": [
     {
-      "body": "Hey {first_name}! 👋 Thanks for commenting. Tap below and I'll send {resource} right over.",
-      "button": "Send it to me"
+      "body": "Tap below to get {resource} 👇",
+      "button": "Send it"
     },
     {
-      "body": "Hi {first_name}, your {resource} is ready. Tap the button and it's yours.",
-      "button": "Get {resource}"
-    },
-    {
-      "body": "Great timing, {first_name}! I've got {resource} for you. One tap and it lands here.",
+      "body": "Want {resource}? Tap below.",
       "button": "Yes, send it"
     },
     {
-      "body": "Hey {first_name} 🙌 You asked, so here it is. Tap below to unlock {resource}.",
-      "button": "Unlock it"
+      "body": "Thanks for commenting! Tap to get {resource}.",
+      "button": "Get it"
     },
     {
-      "body": "Thanks for the comment, {first_name}! Want {resource} straight in your DMs? Tap below.",
-      "button": "Yes please"
+      "body": "Hey! One tap and you get {resource} 🎁",
+      "button": "Send it to me"
     },
     {
-      "body": "Hi {first_name}! Quick step: tap the button and I'll drop {resource} in this chat.",
-      "button": "Drop it here"
-    },
-    {
-      "body": "{first_name}, you're in! 🎉 Tap below to grab {resource}.",
-      "button": "Grab it"
-    },
-    {
-      "body": "Hello {first_name}! I saw your comment and packed {resource} for you. Ready when you are.",
-      "button": "I'm ready"
-    },
-    {
-      "body": "Hey {first_name}, appreciate the love! Hit the button and {resource} is on its way.",
-      "button": "Send {resource}"
-    },
-    {
-      "body": "Hi {first_name} ✨ Here's how to get {resource}: just tap below.",
-      "button": "Show me"
+      "body": "Got your comment! Tap for {resource}.",
+      "button": "Get it now"
     }
   ],
   "nudge": [
     {
-      "body": "Almost there, {first_name}! Follow me first, then tap below and I'll send {resource}.",
+      "body": "Follow me first, then tap below 👇",
       "button": "I've followed"
     },
     {
-      "body": "One quick thing: {resource} is for followers. Follow, then tap the button.",
-      "button": "Done, check now"
+      "body": "One step left: follow me, then tap.",
+      "button": "Done"
     },
     {
-      "body": "I can't see a follow yet, {first_name}. Follow the page and tap below to unlock {resource}.",
-      "button": "I've followed"
+      "body": "No follow yet. Follow me and tap again.",
+      "button": "Check again"
     }
   ],
   "public": [
@@ -61,16 +41,13 @@
       "body": "Sent you a DM 📩"
     },
     {
-      "body": "Check your DMs, {first_name}!"
+      "body": "Check your DMs 👀"
     },
     {
       "body": "Just messaged you 🙌"
     },
     {
-      "body": "On its way to your inbox ✨"
-    },
-    {
-      "body": "Done! Look in your DMs 👀"
+      "body": "It's in your inbox ✨"
     }
   ],
   "fb_reply": [

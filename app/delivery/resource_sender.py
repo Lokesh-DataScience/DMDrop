@@ -12,6 +12,7 @@ from app.db.variants import next_variant
 from app.gate.follow_gate import MAX_NUDGES, check_follow
 from app.lib.logging import log
 from app.lib.timefmt import now_ist
+from app.meta.errors import PermanentError
 from app.meta.graph_client import Messenger
 from app.rules.matcher import Rule
 from app.variants.render import render_button, render_text
@@ -20,6 +21,7 @@ logger = logging.getLogger("delivery")
 POSTBACK_FOLLOW_CHECK = "FOLLOW_CHECK"
 DEFAULT_RESOURCE_TEXT = "Here you go, {first_name}! 🎉 {resource}: {url}"
 DOUBLE_TAP_S = 30
+FOLLOW_LABEL = "Follow me"  # opens our profile; Instagram has no button that follows directly
 
 
 @dataclass(frozen=True)
@@ -68,7 +70,16 @@ async def request_resource(pool: asyncpg.Pool, messenger: Messenger, account_id:
     body = v.body if v else "Follow me first, then tap below and I'll send {resource}."
     text = render_text(body, status.first_name, rule.resource_name)
     label = render_button(v.button_label if v else "I've followed", rule.resource_name)
-    await messenger.send_message(who.igsid, text, (label, follow_check_payload(rule.id)))
+    check = (label, follow_check_payload(rule.id))
+    url = await messenger.profile_url()
+    try:
+        await messenger.send_message(who.igsid, text, check, (FOLLOW_LABEL, url) if url else None)
+    except PermanentError as err:
+        if url is None:
+            raise
+        # Nothing was delivered: send the nudge without the link button.
+        log(logger, "follow link rejected, sending without it", logging.WARNING, code=err.code, error=err.message)
+        await messenger.send_message(who.igsid, text, check)
     await log_message(pool, who.contact_id, "out", "nudge", text, 200, v.id if v else None)
     await leads.mark_nudged(pool, lead.id)
     await contacts.update_tags(pool, who.contact_id, ["awaiting_follow"])
