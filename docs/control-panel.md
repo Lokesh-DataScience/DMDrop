@@ -28,6 +28,7 @@ Make the icon again after moving to Render (fixed URL).
 | Rules | Add, edit, turn on/off, delete keyword rules (keyword, match type, resource name + link, post, tags, priority). |
 | Replies | Edit the DM + button, public reply and follow-nudge texts; default or per rule; on/off; delete. |
 | Contacts | Search, filter by tag, open a contact (tags, fields, leads, conversation), add/remove tags, set fields, reset, delete, export CSV. |
+| Analytics | **Reels**: rank reels by views, likes, comments, shares, saves, engagement or follows via the bot; follower chart. **Automation**: people per day, where they drop off, results per keyword and DM text, busiest hours. |
 | Logs | Every webhook event with status and payload; retry failed ones. |
 
 While paused, comments and button taps are logged but get no reply. DMs still update the 24h window.

@@ -108,3 +108,18 @@ class GraphClient:
         """Needs the user's consent (they messaged or tapped). Includes is_user_follow_business."""
         return await self._call("GET", igsid, "user_profile",
                                 params={"fields": "name,username,is_user_follow_business"})
+
+    async def get_account(self, ig_id: str) -> dict[str, Any]:
+        """The Instagram account's follower count."""
+        return await self._call("GET", ig_id, "account", params={"fields": "followers_count"})
+
+    async def get_media_page(self, ig_id: str, fields: str, after: str | None) -> dict[str, Any]:
+        """One page of the account's posts, newest first."""
+        params = {"fields": fields, "limit": "50"}
+        if after:
+            params["after"] = after
+        return await self._call("GET", f"{ig_id}/media", "media_list", params=params)
+
+    async def get_media_insights(self, media_id: str, metrics: tuple[str, ...]) -> dict[str, Any]:
+        """Lifetime numbers of one post. Needs instagram_manage_insights."""
+        return await self._call("GET", f"{media_id}/insights", "media_insights", params={"metric": ",".join(metrics)})

@@ -9,7 +9,10 @@ import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from app.admin import analytics_routes
 from app.admin import routes as admin
+from app.analytics.sync import InsightsSource
+from app.analytics.sync import run_forever as run_analytics
 from app.api import tasks, webhook
 from app.config import get_settings
 from app.db.accounts import ensure_account
@@ -28,7 +31,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     s = get_settings()
     app.state.pool = None
     app.state.deps = None
-    worker: asyncio.Task[None] | None = None
+    app.state.insights = None
+    tasks_running: list[asyncio.Task[None]] = []
     http = httpx.AsyncClient(timeout=httpx.Timeout(15.0))
     if s.database_url is not None:
         pool = await create_pool(s.database_url.get_secret_value())
@@ -47,15 +51,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                                     CommentSettings(s.private_reply_text, s.test_media_id or None,
                                                     s.public_reply_jitter_max_s),
                                     fb, s.fb_page_id if fb else None)
+        app.state.insights = InsightsSource(graph, s.ig_account_id, account_id)
         if s.run_worker_loop:
-            worker = asyncio.create_task(run_forever(app.state.deps, s.worker_poll_seconds))
+            tasks_running = [asyncio.create_task(run_forever(app.state.deps, s.worker_poll_seconds)),
+                             asyncio.create_task(run_analytics(pool, app.state.insights))]
     else:
         log(logger, "DATABASE_URL not set: webhooks are verified and logged but not stored", logging.WARNING)
     yield
-    if worker is not None:
-        worker.cancel()
+    for task in tasks_running:
+        task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
-            await worker
+            await task
     await http.aclose()
     if app.state.pool is not None:
         await app.state.pool.close()
@@ -67,6 +73,7 @@ app = FastAPI(title="insta-dm-automation", lifespan=lifespan)
 app.include_router(webhook.router)
 app.include_router(tasks.router)
 app.include_router(admin.router)
+app.include_router(analytics_routes.router)
 
 
 @app.exception_handler(admin.NeedLogin)
