@@ -31,4 +31,8 @@ Make the icon again after moving to Render (fixed URL).
 | Analytics | **Reels**: rank reels by views, likes, comments, shares, saves, engagement or follows via the bot; follower chart. **Automation**: people per day, where they drop off, results per keyword and DM text, busiest hours. |
 | Logs | Every webhook event with status and payload; retry failed ones. |
 
+New comments wait 5 minutes as **pending** before the reply and DM go out; the log entry shows the time.
+Button taps are answered at once. To change the wait, set `COMMENT_REPLY_DELAY_S` (seconds) in Render.
+Pausing also covers comments that are still waiting: if the bot is paused when their time comes, they get no reply.
+
 While paused, comments and button taps are logged but get no reply. DMs still update the 24h window.

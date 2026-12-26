@@ -1,7 +1,7 @@
 # app/config.py — typed settings from env vars / .env. Secrets never logged.
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     private_reply_text: str = "Thanks for commenting! 👋 This is an automated test reply."
     test_media_id: str | None = None
     public_reply_jitter_max_s: float = 4.0
+    # Seconds a new comment waits as "pending" before we answer it (Instagram and Facebook). 0 = answer at once.
+    comment_reply_delay_s: float = Field(default=300.0, ge=0)
     # Phone control panel at /admin. Empty = panel switched off. Use a long passphrase: the panel is public.
     admin_password: SecretStr | None = None
 

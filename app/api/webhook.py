@@ -47,7 +47,7 @@ async def receive(request: Request, settings: Annotated[Settings, Depends(get_se
         log(logger, "no DATABASE_URL, events not stored", logging.WARNING, count=len(events))
         return Response("ok")
     try:
-        new = await store_events(pool, events)
+        new = await store_events(pool, events, settings.comment_reply_delay_s)
         log(logger, "events stored", received=len(events), new=new)
     except Exception as exc:  # noqa: BLE001 — 500 so Meta retries; dedupe makes the retry safe
         log(logger, "store failed", logging.ERROR, error=repr(exc)[:200])

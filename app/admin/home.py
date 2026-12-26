@@ -23,7 +23,7 @@ class Health:
     ig_failed: int
     fb_failed: int
     token_failed: bool                 # Meta error 190 (bad token), and no reply has worked since
-    oldest_pending: datetime | None
+    oldest_pending: datetime | None    # when the most overdue event was due (comments wait on purpose)
     last_event: datetime | None
     active_rules: int
 
@@ -74,7 +74,7 @@ async def health(pool: asyncpg.Pool, acct: str | None) -> Health:
                or coalesce(max(created_at) filter (where {TOKEN_ERROR} and type = 'feed')
                            > coalesce(max(created_at) filter (where status = 'done' and type = 'feed'), '-infinity'),
                            false) as token_failed,
-               min(created_at) filter (where status = 'pending') as oldest_pending,
+               min(next_attempt_at) filter (where status = 'pending') as oldest_pending,
                max(created_at) as last_event,
                (select count(*) from rules where active and account_id = $1::uuid) as active_rules
         from events""", acct)

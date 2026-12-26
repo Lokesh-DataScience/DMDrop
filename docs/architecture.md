@@ -14,6 +14,8 @@ queue worker (asyncio loop, or POST /tasks/drain from a cron)
 
 ## Key decisions
 - **events table is inbox and queue.** `claim_events()` uses `FOR UPDATE SKIP LOCKED`, so two workers never double-process.
+- **Comments wait before being answered.** `store_events` sets `next_attempt_at` to now + `COMMENT_REPLY_DELAY_S`
+  (default 300) for new comments; `claim_events()` skips them until then. The wait is in the database, so restarts keep it.
 - **Two ways to run the worker.** On a long-running host, `RUN_WORKER_LOOP=true` starts it inside the app. On serverless,
   set it false and have a cron call `POST /tasks/drain` with `X-Drain-Secret`.
 - **comment_replies(comment_id PK)** enforces one private reply per comment in the database.

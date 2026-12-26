@@ -54,19 +54,34 @@ def parse_webhook(body: dict[str, Any]) -> list[ParsedEvent]:
     return events
 
 
-async def store_events(pool: asyncpg.Pool, events: list[ParsedEvent]) -> int:
-    """Insert, dropping duplicates by external_id. Returns how many were new."""
+def wait_seconds(event: ParsedEvent, comment_delay_s: float) -> float:
+    """Pure. How long an event stays pending: other people's new comments wait, everything else runs at once."""
+    value = event.payload.get("value")
+    if not isinstance(value, dict):
+        return 0.0
+    new_comment = event.type == "comments" or (
+        event.type == "feed" and value.get("item") == "comment" and value.get("verb") == "add")
+    author = (value.get("from") or {}).get("id")
+    own = bool(author) and str(author) == event.payload.get("entry_id")
+    return comment_delay_s if new_comment and not own else 0.0
+
+
+async def store_events(pool: asyncpg.Pool, events: list[ParsedEvent], comment_delay_s: float = 0.0) -> int:
+    """Insert, dropping duplicates by external_id. Returns how many were new.
+    The wait is stored in the row (next_attempt_at), so it survives restarts and never blocks the worker."""
     if not events:
         return 0
     rows = await pool.fetch(
         """
-        insert into events (external_id, type, payload)
-        select * from unnest($1::text[], $2::text[], $3::jsonb[])
+        insert into events (external_id, type, payload, next_attempt_at)
+        select e.external_id, e.type, e.payload, now() + make_interval(secs => e.wait_s)
+        from unnest($1::text[], $2::text[], $3::jsonb[], $4::float8[]) as e(external_id, type, payload, wait_s)
         on conflict (external_id) do nothing
         returning id
         """,
         [e.external_id for e in events],
         [e.type for e in events],
         [json.dumps(e.payload) for e in events],
+        [wait_seconds(e, comment_delay_s) for e in events],
     )
     return len(rows)
